@@ -386,22 +386,18 @@ final class LineNumberRuler: NSRulerView {
         needsDisplay = true
     }
 
-    // Sem fundo próprio: o do editor aparece por trás, e a margem segue a aparência com ele.
-    override var isOpaque: Bool { false }
-
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         needsDisplay = true
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor(Theme.hairline).setFill()
-        NSRect(x: bounds.maxX - 1, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fill()
-        drawHashMarksAndLabels(in: dirtyRect)
-    }
-
     override func drawHashMarksAndLabels(in rect: NSRect) {
         guard let tv = textView, let lm = tv.layoutManager, let tc = tv.textContainer else { return }
+        // Fundo opaco da cor do editor: com rolagem horizontal, o texto passa por baixo da margem.
+        NSColor(Theme.panel).setFill()
+        bounds.fill()
+        NSColor(Theme.hairline).setFill()
+        NSRect(x: bounds.maxX - 1, y: bounds.minY, width: 1, height: bounds.height).fill()
         let ns = tv.string as NSString
         let visible = tv.visibleRect
         let glyphs = lm.glyphRange(forBoundingRect: visible, in: tc)

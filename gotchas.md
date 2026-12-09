@@ -59,6 +59,17 @@ todos os modificadores da cena. Um modificador novo muda o tipo; no lançamento 
 registro mostra `has no restoredWindow, skipping ordering`). Regra: `WindowGroup(..., id:)`
 sempre. O estado velho só some num Encerrar normal (⌘Q), não com `pkill`.
 
+### A margem de números do editor precisa ser opaca
+Com rolagem horizontal, o texto do `NSTextView` é desenhado também à esquerda da área visível,
+por baixo do `NSRulerView`. A margem transparente deixava o código aparecer por cima dos
+números. Ela pinta `Theme.panel` em `drawHashMarksAndLabels`, e o editor usa o mesmo fundo
+opaco, para os dois terem a mesma cor nas duas aparências.
+
+### Subtítulo sem limite de linhas empurra telas que não rolam
+A Rede de bolso e o Emissor ocupam a janela inteira sem rolagem. Um `fixedSize` vertical no
+subtítulo fez a tela crescer para cima da barra. O `ScreenHeader` usa `lineLimit(3)` e mostra o
+texto inteiro na dica.
+
 ### Cores
 Toda cor de texto sai do `Theme`, com versão clara, escura e de alto contraste
 (`NSColor.adaptive`). Os pares foram medidos contra os fundos reais da janela (#2E2E2E) e dos
@@ -82,5 +93,7 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
 - **Clicar numa linha da barra lateral com o app em segundo plano não a seleciona** (o
   AXPress cai na célula, e o `List` ignora). Para abrir uma tela num teste, use
   `./build.sh run -route sender` (ou `checkpoint:<id>`, `reading:<id>`, `challenges`).
+- Para conferir uma aparência sem mexer nos Ajustes do Sistema, some `-appearance light`
+  (ou `dark`, `light-hc`, `dark-hc`) aos argumentos. `-AppleInterfaceStyle` não funciona.
 - O progresso fica em `~/Library/Application Support/TCPdoZero/progresso.json`. Testar o app
   cria esse arquivo: apague depois, para não deixar estado que o aluno não criou.
