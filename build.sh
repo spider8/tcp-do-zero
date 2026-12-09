@@ -5,6 +5,10 @@
 #   ./build.sh run      compila, fecha a instância anterior e abre a nova
 #   ./build.sh run -route network   abre direto numa tela (welcome, network, sender,
 #                                   challenges, checkpoint:<id>, reading:<id>)
+#   ./build.sh run -route sender -scenario janela -step 60
+#                                   o laboratório num cenário (handshake, perda, janela,
+#                                   roteamento, desafio-rajada, …) e num passo
+#   ./build.sh run -appearance light   uma aparência (light, dark, light-hc, dark-hc)
 set -euo pipefail
 cd "$(dirname "$0")"
 

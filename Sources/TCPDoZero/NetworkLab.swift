@@ -82,11 +82,22 @@ final class NetworkLab {
     private var loadedKey: String?
     /// O que a execução em andamento usa; nil quando nenhuma está rodando.
     private var pendingKey: String?
+    /// O passo pedido na linha de comando, para a primeira execução.
+    private var launchStep: Int?
 
+    /// `-scenario roteamento -step 40` na linha de comando abre o laboratório naquele cenário e
+    /// naquele passo, contado como na tela ("passo 40 de 95").
     init(runner: NetworkRunner, book: CheckpointBook, progress: ProgressStore) {
         self.runner = runner
         self.book = book
         self.progress = progress
+        let arguments = UserDefaults.standard
+        if let scenario = arguments.string(forKey: "scenario").flatMap(Scenario.init(rawValue:)) {
+            self.scenario = scenario
+        }
+        if arguments.object(forKey: "step") != nil {
+            launchStep = arguments.integer(forKey: "step") - 1
+        }
     }
 
     // MARK: Peças
@@ -167,6 +178,10 @@ final class NetworkLab {
         }
         step = 0
         pickedFrame = nil
+        if let launchStep {
+            go(launchStep)
+            self.launchStep = nil
+        }
     }
 
     func choose(_ next: Scenario) {
