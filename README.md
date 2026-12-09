@@ -20,11 +20,11 @@ e a vê rodando numa rede simulada: ARP, roteador, perdas, janela e retransmiss�
 
 ## O que tem dentro
 
-- **6 checkpoints** com 81 testes. Cada um é uma peça da pilha: a fila de bytes, o reassembler, o receptor, o emissor, a interface de rede com ARP e o roteador. Você as escreve em TypeScript no próprio app.
+- **6 checkpoints** com 88 testes. Cada um é uma peça da pilha: a fila de bytes, o reassembler, o receptor, o emissor, a interface de rede com ARP e o roteador. Você as escreve em TypeScript no próprio app.
 - **A rede de bolso:** dois computadores na mesma LAN (ana e bia), um roteador (r1), um servidor (web) e um provedor sem resposta. O motor roda tudo num relógio virtual, quadro a quadro.
 - **Minhas peças:** um seletor troca as peças de referência pelas suas. A rede roda com o seu código, e se ele quebrar, o app aponta a peça e a linha.
 - **Emissor e retransmissão:** a conexão vista por quem manda os dados, com diagrama de sequência, gráfico tempo × sequência no estilo do tcptrace e a janela do emissor.
-- **Fundamentos:** quatro capítulos para ler antes ou no meio dos checkpoints, com exemplos tirados de execuções reais da rede.
+- **Fundamentos:** cinco capítulos para ler antes ou no meio dos checkpoints, com exemplos tirados de execuções reais da rede.
 - **4 desafios:** a pilha inteira sob perdas pesadas, um leitor lento e duas conexões ao mesmo tempo, com prazo no relógio virtual.
 
 Todo o conteúdo está em português.
@@ -66,9 +66,9 @@ Embaixo ficam a janela do emissor em números de sequência (confirmados, em voo
 
 ## Fundamentos
 
-Quatro capítulos curtos, em ordem: **Camadas e envelopes**, **MAC, IP e porta**, **Uma conexão do começo ao fim** e **Perda, janela e tempo**. Os tempos e números citados saem das execuções reais dos cenários.
+Cinco capítulos curtos, em ordem: **Camadas e envelopes**, **MAC, IP e porta**, **Uma conexão inteira**, **Perda, janela e tempo** e **O que um TCP real tem a mais**. Os tempos e números citados saem das execuções reais dos cenários.
 
-![Capítulo Uma conexão do começo ao fim](docs/screenshots/fundamentos.png)
+![Capítulo Uma conexão inteira](docs/screenshots/fundamentos.png)
 
 ## Desafios
 

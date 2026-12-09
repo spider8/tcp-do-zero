@@ -3,3 +3,4 @@ build/
 Icon/out/
 .swiftpm/
 .DS_Store
+.claude/worktrees/
