@@ -80,6 +80,8 @@ final class NetworkLab {
 
     /// O que a última execução usou, para saber se o código mudou desde então.
     private var loadedKey: String?
+    /// O que a execução em andamento usa; nil quando nenhuma está rodando.
+    private var pendingKey: String?
 
     init(runner: NetworkRunner, book: CheckpointBook, progress: ProgressStore) {
         self.runner = runner
@@ -94,7 +96,7 @@ final class NetworkLab {
         get { progress.myPieces }
         set {
             progress.myPieces = newValue
-            Task { await load() }
+            Task { await loadIfStale() }
         }
     }
 
@@ -121,16 +123,29 @@ final class NetworkLab {
         scenario.rawValue + "|" + files.map { $0.name + ":" + String($0.code.hashValue) }.joined(separator: ",")
     }
 
-    /// Roda de novo só se o cenário ou o código mudou desde a última execução.
+    /// Uma execução está rodando; o que está na tela pode ser da anterior.
+    var loading: Bool { pendingKey != nil }
+
+    /// Há passos para reproduzir, e eles são da execução atual.
+    var ready: Bool { !loading && stepCount > 0 }
+
+    /// Roda de novo só se o cenário ou o código mudou desde a última execução, e se a mesma
+    /// execução já não está rodando.
     func loadIfStale() async {
-        guard currentKey != loadedKey else { return }
+        let key = currentKey
+        guard key != loadedKey, key != pendingKey else { return }
         await load()
     }
 
-    func load() async {
+    private func load() async {
         stop()
         let key = currentKey
+        pendingKey = key
         let outcome = await runner.run(scenario: scenario.rawValue, files: files)
+        // Trocar de cenário no meio de uma execução dispara outra, e a mais antiga pode terminar
+        // depois. Só a última a começar pode ocupar a tela.
+        guard pendingKey == key else { return }
+        pendingKey = nil
         loadedKey = key
         switch outcome {
         case .finished(let simulation):
@@ -141,7 +156,8 @@ final class NetworkLab {
             })
         case .compileFailed(let error):
             playback = nil
-            problem = "\(error.file).ts, linha \(error.line ?? 0): \(error.message)"
+            let place = error.line.map { "\(error.file).ts, linha \($0)" } ?? "\(error.file).ts"
+            problem = "\(place): \(error.message)"
         case .timeout:
             playback = nil
             problem = "A simulação passou de \(Int(NetworkRunner.timeLimit)) s. Provável laço infinito numa peça."
@@ -156,13 +172,20 @@ final class NetworkLab {
     func choose(_ next: Scenario) {
         guard next != scenario else { return }
         scenario = next
-        Task { await load() }
+        Task { await loadIfStale() }
     }
 
     // MARK: Passos
 
     var stepCount: Int { playback?.stepCount ?? 0 }
     var atEnd: Bool { step >= stepCount - 1 }
+
+    /// Quanto dura um passo na velocidade escolhida, em segundos.
+    var stepInterval: Double { Self.stepDuration / speed.rawValue }
+
+    /// A animação de um passo para o seguinte. Acaba antes do próximo passo em qualquer
+    /// velocidade, e na câmera lenta não se arrasta mais que na 1×.
+    var stepAnimationDuration: Double { min(stepInterval, Self.stepDuration) * 0.55 }
 
     func go(_ target: Int) {
         guard stepCount > 0 else { return }
@@ -175,11 +198,12 @@ final class NetworkLab {
             stop()
             return
         }
+        guard ready else { return }
         if atEnd { go(0) }
         playing = true
         playTask = Task { [weak self] in
             while let self, self.playing, !self.atEnd {
-                try? await Task.sleep(for: .seconds(Self.stepDuration / self.speed.rawValue))
+                try? await Task.sleep(for: .seconds(self.stepInterval))
                 guard !Task.isCancelled, self.playing else { return }
                 self.go(self.step + 1)
             }

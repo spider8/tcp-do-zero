@@ -28,6 +28,7 @@ struct NetworkInspector: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollEdgeEffectStyle(.soft, for: .top)
     }
 }
 
@@ -47,23 +48,19 @@ private struct FrameSection: View {
                         .controlSize(.small)
                 }
             }
-            Text(frame.label)
-                .font(.system(size: 15, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color(hex: 0x0C1020))
-                .padding(.horizontal, 10)
-                .frame(height: 26)
-                .background(SegmentPalette.color(frame.tag), in: Capsule())
+            FrameChip(text: frame.label, color: SegmentPalette.color(for: frame), fontSize: 15)
+                .accessibilityLabel(frame.tcp?.retransmit == true ? "\(frame.label), retransmissão" : frame.label)
 
             Layers(frame: frame)
 
             FieldGroup(title: "Ethernet", rows: [
                 ("origem", frame.src),
-                ("destino", frame.dst == "ff:ff:ff:ff:ff:ff" ? "ff:ff:ff:ff:ff:ff (todos)" : frame.dst),
+                ("destino", frame.isBroadcast ? "\(frame.dst) (todos)" : frame.dst),
                 ("tipo", frame.arp != nil ? "0x0806 ARP" : "0x0800 IPv4"),
             ])
             if let arp = frame.arp {
                 FieldGroup(title: "ARP", rows: [
-                    ("operação", arp.op == "request" ? "pedido (1)" : "resposta (2)"),
+                    ("operação", arp.isRequest ? "pedido (1)" : "resposta (2)"),
                     ("MAC de quem manda", arp.senderMac),
                     ("IP de quem manda", arp.senderIp),
                     ("MAC procurado", arp.targetMac),
@@ -95,7 +92,7 @@ private struct FrameSection: View {
                     FieldRows(rows: [
                         ("portas", "\(tcp.srcPort) → \(tcp.dstPort)"),
                         ("seq", number(relative: tcp.relSeq, raw: tcp.seq)),
-                        ("ack", tcp.ack == nil ? "—" : number(relative: tcp.relAck, raw: tcp.ack!)),
+                        ("ack", tcp.ack.map { number(relative: tcp.relAck, raw: $0) } ?? "—"),
                         ("janela", Numbers.integer(tcp.window)),
                         ("dados", tcp.len == 0 ? "nenhum" : "\(Numbers.integer(tcp.len)) B"),
                     ])
@@ -104,11 +101,12 @@ private struct FrameSection: View {
                             let on = tcp.flags.contains(flag)
                             Text(flag)
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .foregroundStyle(on ? Theme.text : Theme.tertiary)
+                                .foregroundStyle(on ? Theme.text : Theme.secondary)
                                 .padding(.horizontal, 7)
                                 .frame(height: 20)
                                 .background(on ? Theme.selection : .clear, in: Capsule())
                                 .overlay(Capsule().strokeBorder(Theme.hairline))
+                                .accessibilityLabel("\(flag) \(on ? "ligada" : "desligada")")
                         }
                     }
                     if tcp.retransmit {
@@ -129,8 +127,8 @@ private struct FrameSection: View {
 
     /// Com o ISN de ana a 500 do fim, o seq relativo 1001 aparece como 501 no fio.
     private func number(relative: Int?, raw: UInt32) -> String {
-        if lab.absoluteSeq || relative == nil { return Numbers.integer(Int(raw)) }
-        return Numbers.integer(relative!)
+        if !lab.absoluteSeq, let relative { return Numbers.integer(relative) }
+        return Numbers.integer(Int(raw))
     }
 }
 
@@ -154,12 +152,12 @@ private struct Layers: View {
     private func layer(_ name: String, _ bytes: Int) -> some View {
         VStack(spacing: 2) {
             Text(name).font(.system(size: 11, weight: .semibold))
-            Text("\(Numbers.integer(bytes)) B").font(.system(size: 9.5, design: .monospaced)).foregroundStyle(Theme.secondary)
+            Text("\(Numbers.integer(bytes)) B").font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.secondary)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 38)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.hairline))
+        .card(radius: 7)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -215,11 +213,13 @@ private struct RouteTable: View {
                     .overlay(alignment: .leading) {
                         if name == chosen { Capsule().fill(Theme.link).frame(width: 3, height: 12).offset(x: -1) }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(name == chosen ? .isSelected : [])
                 }
             }
             Text("Na ordem em que foram cadastradas. Ganha o prefixo mais longo, não a primeira que casa.")
                 .font(.system(size: 11))
-                .foregroundStyle(Theme.tertiary)
+                .foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -254,16 +254,11 @@ private struct ConnectionCard: View {
                 Text(conn.node).font(.system(size: 13, weight: .bold))
                 Text(conn.role == "client" ? "cliente" : "servidor").font(.system(size: 11)).foregroundStyle(Theme.secondary)
                 Spacer()
-                Text(conn.state)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(stateColor)
-                    .padding(.horizontal, 7)
-                    .frame(height: 18)
-                    .glassEffect(.regular.tint(stateColor.opacity(0.18)), in: .capsule)
+                Pill(text: conn.state, color: stateColor)
             }
             Text("\(conn.local) ↔ \(conn.remote)")
                 .font(.system(size: 10.5, design: .monospaced))
-                .foregroundStyle(Theme.tertiary)
+                .foregroundStyle(Theme.secondary)
             HStack(alignment: .top, spacing: 16) {
                 column("Emissor", mine: senderMine, [
                     ("em voo", Numbers.integer(conn.sender.inFlight)),
@@ -280,17 +275,16 @@ private struct ConnectionCard: View {
             }
         }
         .padding(12)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous).strokeBorder(Theme.hairline))
+        .card(radius: Theme.innerRadius)
     }
 
     private func column(_ title: String, mine: Bool, _ rows: [(String, String)]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                LabelText(title, color: Theme.tertiary)
+                LabelText(title)
                 Text(mine ? "sua" : "referência")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(mine ? Theme.link : Theme.tertiary)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(mine ? Theme.link : Theme.secondary)
                     .help(mine ? "Roda a sua peça" : "Roda a peça de referência")
             }
             ForEach(rows, id: \.0) { name, value in
