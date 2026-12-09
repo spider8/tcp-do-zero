@@ -13,7 +13,15 @@ public struct EventText: Hashable, Sendable {
     public let detail: String
 }
 
+extension ARPHeader {
+    public var isRequest: Bool { op == "request" }
+}
+
 extension Frame {
+    public static let broadcastMAC = "ff:ff:ff:ff:ff:ff"
+
+    public var isBroadcast: Bool { dst == Self.broadcastMAC }
+
     public var tag: FrameTag {
         if arp != nil { return .arp }
         switch tcp?.kind {
@@ -27,7 +35,7 @@ extension Frame {
 
     /// "ARP ?", "SYN+ACK", "DATA 1001 ↻", "ACK 3002".
     public var label: String {
-        if let arp { return arp.op == "request" ? "ARP ?" : "ARP" }
+        if let arp { return arp.isRequest ? "ARP ?" : "ARP" }
         guard let tcp else { return type }
         let base: String
         switch tcp.kind {
@@ -39,6 +47,21 @@ extension Frame {
         case .rst: base = "RST"
         }
         return tcp.retransmit ? base + " ↻" : base
+    }
+
+    /// O tipo do quadro em uma palavra, para a lista de eventos: "ARP", "SYN+ACK", "dados".
+    /// Um segmento de dados também leva a flag ACK, mas o que importa nele são os dados.
+    public var kindName: String {
+        if arp != nil { return "ARP" }
+        guard let tcp else { return type }
+        switch tcp.kind {
+        case .syn: return "SYN"
+        case .synack: return "SYN+ACK"
+        case .data: return tcp.flags.contains("FIN") ? "dados+FIN" : "dados"
+        case .ack: return "ACK"
+        case .fin: return "FIN"
+        case .rst: return "RST"
+        }
     }
 }
 
@@ -68,15 +91,22 @@ extension Simulation {
         return EventText(route: node, title: event.kind.rawValue, detail: "")
     }
 
+    /// Quem recebe um broadcast: "todos da LAN" no enlace compartilhado; num enlace ponto a
+    /// ponto, como o de r1 até web, o nome do enlace.
+    private func everyone(on link: String?) -> String {
+        guard let link else { return "todos do enlace" }
+        return topology.nodes(on: link).count > 2 ? "todos da \(link.uppercased())" : "todos do enlace \(link)"
+    }
+
     private func sendRoute(_ event: NetEvent, _ frame: Frame) -> String {
         let from = event.node ?? ""
-        if frame.dst == "ff:ff:ff:ff:ff:ff" { return "\(from) → todos da \(event.link?.uppercased() ?? "")" }
+        if frame.isBroadcast { return "\(from) → \(everyone(on: event.link))" }
         return "\(from) → \(topology.owner(ofMAC: frame.dst)?.name ?? event.link ?? "?")"
     }
 
     private func sendTitle(_ node: String, _ frame: Frame) -> String {
         if let arp = frame.arp {
-            return arp.op == "request"
+            return arp.isRequest
                 ? "\(node) pergunta quem é \(arp.targetIp)"
                 : "\(node) responde: \(arp.senderIp) está em \(arp.senderMac)"
         }
@@ -88,8 +118,8 @@ extension Simulation {
     private func sendDetail(_ event: NetEvent, _ frame: Frame) -> String {
         let node = event.node ?? ""
         if let arp = frame.arp {
-            return arp.op == "request"
-                ? "Pedido ARP para toda a LAN. O datagrama espera na fila da interface até a resposta chegar."
+            return arp.isRequest
+                ? "Pedido ARP para \(everyone(on: event.link)). O datagrama espera na fila da interface até a resposta chegar."
                 : "A resposta vai direto para \(arp.targetIp). Quem perguntou guarda o par IP e MAC por 30 s."
         }
         guard let tcp = frame.tcp, let ip = frame.ip else { return "" }
@@ -97,11 +127,14 @@ extension Simulation {
             let iface = event.iface.flatMap { topology.iface($0, of: node)?.name } ?? "?"
             return "Sai pela \(iface) com TTL \(ip.ttl)."
         }
-        var parts = ["seq \(tcp.relSeq.map(String.init) ?? "?")"]
-        if let ack = tcp.relAck { parts.append("ack \(ack)") }
-        parts.append("janela \(tcp.window.formatted(.number.locale(Locale(identifier: "pt_BR"))))")
-        if tcp.len > 0 { parts.append("\(tcp.len) B") }
-        let summary = parts.joined(separator: " · ")
+        let seq = "seq \(tcp.relSeq.map(String.init) ?? "?")"
+        let ack = tcp.relAck.map { "ack \($0)" }
+        let window = "janela \(Self.integer(tcp.window))"
+        // Num segmento de dados o ack vai de carona: vem por último.
+        let parts = tcp.kind == .data
+            ? ["dados \(Self.integer(tcp.len)) bytes", seq, window, ack]
+            : [seq, ack, window]
+        let summary = parts.compactMap(\.self).joined(separator: " · ")
         return tcp.retransmit
             ? "O temporizador venceu antes de chegar um ack que cobrisse este segmento. " + summary
             : summary
@@ -125,5 +158,10 @@ extension Simulation {
             detail = "A rota mais específica é \(expected.route ?? "?"): sai pela \(iface), próximo salto \(expected.nextHop ?? "?")."
         }
         return EventText(route: route, title: "\(frame.label) chega a \(node)", detail: detail)
+    }
+
+    /// Número em pt-BR: 64.000.
+    private static func integer(_ n: Int) -> String {
+        n.formatted(.number.locale(Locale(identifier: "pt_BR")))
     }
 }
