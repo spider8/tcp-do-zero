@@ -132,14 +132,13 @@ private struct SenderState: View {
     }
 
     private func timerText(_ moment: SenderTrace.Moment) -> String {
-        guard let timer = moment.timer else { return "—" }
-        guard let deadline = timer.deadline else { return "parado" }
-        return "vence em " + Numbers.ms(max(0, Int(deadline) - lab.clock))
+        let text = Numbers.timer(moment.timer, at: lab.clock)
+        return moment.timer?.deadline == nil ? text : "vence em " + text
     }
 
     private func timerColor(_ moment: SenderTrace.Moment) -> Color {
-        guard let deadline = moment.timer?.deadline else { return Theme.secondary }
-        return Int(deadline) - lab.clock < 200 ? SegmentPalette.retransmit : Theme.pass
+        guard let left = moment.timer?.remaining(at: lab.clock) else { return Theme.secondary }
+        return left < 200 ? SegmentPalette.retransmit : Theme.pass
     }
 
     private func metric(_ title: String, _ value: String, color: Color = Theme.text, mono: Bool = true, help: String? = nil) -> some View {

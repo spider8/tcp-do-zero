@@ -190,7 +190,7 @@ struct SequenceDiagram: View {
             ctx.stroke(life, with: .color(Stage.wire), lineWidth: 1.5)
         }
         for gap in scale.gaps {
-            let text = gap.ms >= 1000 ? "≈ \(Challenge.seconds(gap.ms)) sem novidade" : "\(Numbers.ms(gap.ms)) sem novidade"
+            let text = (gap.ms >= 1000 ? "≈ " : "") + Numbers.duration(gap.ms) + " sem novidade"
             ctx.draw(Text(text).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Stage.muted),
                      at: CGPoint(x: (left + right) / 2, y: gap.y))
         }
@@ -301,7 +301,7 @@ struct TimeSequenceChart: View {
                      at: CGPoint(x: plot.minX - 6, y: y(s)), anchor: .trailing)
         }
         for t in Self.ticks(upTo: maxT) {
-            ctx.draw(Text(t >= 1000 ? Challenge.seconds(t) : Numbers.ms(t)).font(axisFont).foregroundStyle(StageChart.axisLabel),
+            ctx.draw(Text(Numbers.duration(t)).font(axisFont).foregroundStyle(StageChart.axisLabel),
                      at: CGPoint(x: x(t), y: plot.maxY + 12))
         }
         var axes = Path()

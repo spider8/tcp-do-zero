@@ -201,6 +201,11 @@ public struct RetransmissionTimer: Decodable, Hashable, Sendable {
     public let rto: Double
     /// Milissegundo em que o temporizador vence; nil quando está parado.
     public let deadline: Double?
+
+    /// Quanto falta para vencer no instante `clock`; nil com o temporizador parado.
+    public func remaining(at clock: Int) -> Int? {
+        deadline.map { max(0, Int($0) - clock) }
+    }
 }
 
 public struct ReceiverState: Decodable, Hashable, Sendable {

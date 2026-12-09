@@ -264,7 +264,7 @@ private struct ConnectionCard: View {
                     ("em voo", Numbers.integer(conn.sender.inFlight)),
                     ("retransm.", "\(conn.sender.retransmissions)"),
                     ("RTO", conn.sender.timer.map { Numbers.ms(Int($0.rto)) } ?? "—"),
-                    ("timer", timerText),
+                    ("timer", Numbers.timer(conn.sender.timer, at: clock)),
                 ])
                 column("Receptor", mine: receiverMine, [
                     ("ack", conn.receiver.ackno.map(Numbers.integer) ?? "—"),
@@ -299,12 +299,6 @@ private struct ConnectionCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Quanto falta para o temporizador de retransmissão vencer.
-    private var timerText: String {
-        guard let timer = conn.sender.timer else { return "—" }
-        guard let deadline = timer.deadline else { return "parado" }
-        return Numbers.ms(max(0, Int(deadline) - clock))
-    }
 
     private var stateColor: Color {
         switch conn.state {

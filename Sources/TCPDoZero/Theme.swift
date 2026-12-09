@@ -230,6 +230,17 @@ enum Numbers {
     static func ms(_ n: Int) -> String {
         integer(n) + " ms"
     }
+
+    /// Segundos para tempos longos, milissegundos para os curtos.
+    static func duration(_ ms: Int) -> String {
+        ms >= 1000 ? Challenge.seconds(ms) : self.ms(ms)
+    }
+
+    /// O temporizador de retransmissão: "—" sem temporizador, "parado", ou quanto falta.
+    static func timer(_ timer: RetransmissionTimer?, at clock: Int) -> String {
+        guard let timer else { return "—" }
+        return timer.remaining(at: clock).map(ms) ?? "parado"
+    }
 }
 
 /// O vidro do painel da direita: deixa a área de trabalho aparecer por trás da janela.
