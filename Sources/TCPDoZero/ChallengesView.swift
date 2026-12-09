@@ -4,6 +4,10 @@ import TCPCore
 /// Os desafios: a pilha inteira, com as peças do aluno, sob condições piores que as dos testes.
 struct ChallengesView: View {
     @Environment(AppModel.self) private var app
+    @State private var width: CGFloat = 0
+
+    private static let cardWidth: CGFloat = 340
+    private static let spacing: CGFloat = 14
 
     var body: some View {
         let board = app.challenges
@@ -21,15 +25,29 @@ struct ChallengesView: View {
                     .disabled(!board.running.isEmpty)
                 }
                 piecesNote
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 14)], spacing: 14) {
-                    ForEach(Challenge.all) { ChallengeCard(challenge: $0) }
-                }
+                cards
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             }
             .padding(.horizontal, 24)
             .padding(.top, 12)
             .padding(.bottom, 20)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+    }
+
+    /// Uma `Grid`, e não `LazyVGrid`: só ela dá a altura da linha a todos os cartões dela.
+    private var cards: some View {
+        let columns = max(1, Int((width + Self.spacing) / (Self.cardWidth + Self.spacing)))
+        let rows = stride(from: 0, to: Challenge.all.count, by: columns).map {
+            Challenge.all[$0..<min($0 + columns, Challenge.all.count)]
+        }
+        return Grid(horizontalSpacing: Self.spacing, verticalSpacing: Self.spacing) {
+            ForEach(rows, id: \.startIndex) { row in
+                GridRow {
+                    ForEach(row) { ChallengeCard(challenge: $0) }
+                }
+            }
+        }
     }
 
     private var piecesNote: some View {
@@ -46,6 +64,7 @@ struct ChallengesView: View {
 
 private struct ChallengeCard: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.textScale) private var scale
     let challenge: Challenge
 
     var body: some View {
@@ -62,7 +81,7 @@ private struct ChallengeCard: View {
                 }
             }
             Text(challenge.summary)
-                .font(.system(size: 12.5))
+                .font(.system(size: 12.5 * scale))
                 .foregroundStyle(Theme.prose)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 14) {
@@ -71,6 +90,7 @@ private struct ChallengeCard: View {
             }
             TimeBar(challenge: challenge, reference: board.reference[challenge.id], outcome: outcome)
             result(outcome)
+            Spacer(minLength: 0)
             HStack {
                 Button { Task { await board.run(challenge) } } label: {
                     Label(outcome == nil ? "Rodar" : "Rodar de novo", systemImage: "play.fill")
@@ -78,7 +98,7 @@ private struct ChallengeCard: View {
                 .buttonStyle(.glass)
                 .disabled(board.running.contains(challenge.id))
                 if board.running.contains(challenge.id) {
-                    ProgressView().controlSize(.small)
+                    ProgressView().controlSize(.small).accessibilityLabel("Rodando")
                 }
                 Spacer()
                 Button {
@@ -94,10 +114,13 @@ private struct ChallengeCard: View {
             .controlSize(.small)
         }
         .padding(16)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-            .strokeBorder(board.won(challenge) ? Theme.pass.opacity(0.35) : Theme.hairline))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .card()
+        .overlay {
+            if board.won(challenge) {
+                RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Theme.pass.opacity(0.4))
+            }
+        }
     }
 
     private func fact(_ name: String, _ value: String) -> some View {
@@ -110,7 +133,7 @@ private struct ChallengeCard: View {
     @ViewBuilder private func result(_ outcome: ChallengeBoard.Outcome?) -> some View {
         switch outcome {
         case nil:
-            Text("Ainda não rodou.").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+            Text("Ainda não rodou.").font(.system(size: 12)).foregroundStyle(Theme.secondary)
         case .problem(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .font(.system(size: 12))
@@ -122,7 +145,7 @@ private struct ChallengeCard: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(verdict.passed ? Theme.pass : Theme.fail)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("\(verdict.retransmissions) retransmissões no caminho.")
+                Text(verdict.retransmissions == 1 ? "1 retransmissão no caminho." : "\(verdict.retransmissions) retransmissões no caminho.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.secondary)
             }
@@ -142,7 +165,7 @@ private struct TimeBar: View {
             GeometryReader { geo in
                 let w = geo.size.width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color(hex: 0x232325))
+                    Capsule().fill(Theme.track)
                     if case .verdict(let v) = outcome {
                         Capsule()
                             .fill(v.passed ? Theme.pass : Theme.fail)
@@ -166,6 +189,18 @@ private struct TimeBar: View {
             .font(.system(size: 10.5))
             .foregroundStyle(Theme.secondary)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Tempo contra o prazo")
+        .accessibilityValue(summary)
+    }
+
+    private var summary: String {
+        var parts = ["prazo de \(Challenge.seconds(challenge.deadline))"]
+        if let reference { parts.append("referência em \(Challenge.seconds(reference.endedAt))") }
+        if case .verdict(let v) = outcome {
+            parts.append("a sua em \(Challenge.seconds(v.endedAt)), " + (v.passed ? "venceu" : "não venceu"))
+        }
+        return parts.joined(separator: "; ")
     }
 
     private func key(_ color: Color, _ text: String) -> some View {
