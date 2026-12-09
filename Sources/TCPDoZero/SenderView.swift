@@ -55,9 +55,7 @@ struct SenderView: View {
         .padding(.horizontal, 18)
         .padding(.top, 14)
         .frame(height: 420)
-        .background { StageBackground() }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Stage.border))
+        .stage()
         .overlay(alignment: .bottom) { PlayerBar().padding(.bottom, 12) }
     }
 
@@ -77,11 +75,11 @@ struct SenderView: View {
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
             GridRow {
                 swatch(SegmentPalette.color(.data), "segmento enviado", bar: true)
-                swatch(SegmentPalette.retransmit, "retransmitido", bar: true)
+                swatch(SegmentPalette.retransmit, "\(MessageStyle.retransmitMark) retransmitido", bar: true)
             }
             GridRow {
                 swatch(SegmentPalette.color(.ack), "ack recebido", bar: false)
-                swatch(SegmentPalette.color(.ack).opacity(0.45), "limite da janela", bar: false)
+                swatch(SegmentPalette.color(.ack).opacity(0.45), "limite da janela", bar: false, dashed: true)
             }
         }
         .font(.system(size: 11))
@@ -89,9 +87,15 @@ struct SenderView: View {
         .padding(.leading, 48)
     }
 
-    private func swatch(_ color: Color, _ text: String, bar: Bool) -> some View {
+    private func swatch(_ color: Color, _ text: String, bar: Bool, dashed: Bool = false) -> some View {
         HStack(spacing: 6) {
-            Rectangle().fill(color).frame(width: bar ? 3 : 14, height: bar ? 12 : 2)
+            if bar {
+                Rectangle().fill(color).frame(width: 3, height: 12)
+            } else {
+                Path { $0.addLines([CGPoint(x: 0, y: 1), CGPoint(x: 14, y: 1)]) }
+                    .stroke(color, style: StrokeStyle(lineWidth: 2, dash: dashed ? [4, 3] : []))
+                    .frame(width: 14, height: 2)
+            }
             Text(text).lineLimit(1).fixedSize()
         }
     }
@@ -106,7 +110,7 @@ private struct SenderState: View {
     var body: some View {
         let moment = trace.moment(atStep: lab.step)
         HStack(alignment: .top, spacing: 12) {
-            WindowCard(trace: trace, moment: moment, step: lab.step, clock: lab.clock)
+            WindowCard(trace: trace, moment: moment, step: lab.step)
             metrics(moment)
                 .frame(width: 300)
         }
@@ -121,7 +125,7 @@ private struct SenderState: View {
                 metric("Temporizador", timerText(moment), color: timerColor(moment), mono: false)
             }
             GridRow {
-                metric("Retransmissões", "\(moment.retransmissions) seguidas")
+                metric("Retransmissões", moment.retransmissions == 1 ? "1 seguida" : "\(moment.retransmissions) seguidas")
                 metric("Próximo seq", Numbers.integer(moment.next))
             }
         }
@@ -151,9 +155,9 @@ private struct SenderState: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline))
+        .card(radius: 12)
         .help(help ?? "")
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -161,10 +165,13 @@ private struct WindowCard: View {
     let trace: SenderTrace
     let moment: SenderTrace.Moment
     let step: Int
-    let clock: Int
 
-    private static let acked = Color(hex: 0x2F9E6A)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let acked = Theme.pass
     private static let flying = Theme.accent
+    /// Segmentos guardados mostrados na fila; o resto vira "e mais N".
+    private static let queueRows = 5
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -183,7 +190,7 @@ private struct WindowCard: View {
                 }
                 GridRow {
                     key(SegmentPalette.color(.ack), "cabem na janela \(Numbers.integer(room))", dashed: true)
-                    if lostCount > 0 { key(Theme.fail, "perdido, sem ninguém saber", dashed: true) }
+                    if !lost.isEmpty { key(Theme.fail, "perdido, sem ninguém saber", dashed: true) }
                 }
             }
             .font(.system(size: 11.5))
@@ -194,8 +201,7 @@ private struct WindowCard: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Theme.hairline))
+        .card()
     }
 
     /// Quanto ainda cabe: até o último ack mais a janela, com a janela zero valendo 1.
@@ -208,14 +214,12 @@ private struct WindowCard: View {
         moment.outstanding.filter { $0.fate == .lost && $0.endStep <= step }
     }
 
-    private var lostCount: Int { lost.count }
-
     private var bar: some View {
         GeometryReader { geo in
             let w = geo.size.width
             let unit = w / CGFloat(max(trace.span, 1))
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(hex: 0x232325))
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.track)
                 Rectangle().fill(Self.acked).frame(width: unit * CGFloat(moment.acked))
                 Rectangle().fill(Self.flying)
                     .frame(width: unit * CGFloat(moment.next - moment.acked))
@@ -238,8 +242,21 @@ private struct WindowCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .frame(height: 34)
-        .animation(.smooth(duration: 0.25), value: moment.acked)
-        .animation(.smooth(duration: 0.25), value: moment.next)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: moment.acked)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: moment.next)
+        .accessibilityElement()
+        .accessibilityLabel("Janela do emissor")
+        .accessibilityValue(barSummary)
+    }
+
+    private var barSummary: String {
+        var parts = [
+            "\(Numbers.integer(moment.acked)) confirmados",
+            "\(Numbers.integer(moment.next - moment.acked)) em voo",
+            "cabem mais \(Numbers.integer(room))",
+        ]
+        if !lost.isEmpty { parts.append(lost.count == 1 ? "1 segmento perdido" : "\(lost.count) segmentos perdidos") }
+        return parts.joined(separator: ", ") + " de \(Numbers.integer(trace.span))"
     }
 
     private func key(_ color: Color, _ text: String, dashed: Bool = false) -> some View {
@@ -268,18 +285,18 @@ private struct WindowCard: View {
                         .gridCellColumns(4)
                 }
             }
-            ForEach(moment.outstanding.prefix(5)) { m in
+            ForEach(moment.outstanding.prefix(Self.queueRows)) { m in
                 GridRow {
                     Text("seq \(Numbers.integer(m.seq))").fontWeight(.bold).foregroundStyle(MessageStyle.color(m))
                     Text("\(m.length)")
-                    Text(Numbers.ms(m.sentAt) + (m.retransmit ? " ↻" : ""))
+                    Text(Numbers.ms(m.sentAt) + (m.retransmit ? " " + MessageStyle.retransmitMark : ""))
                     situation(m)
                 }
                 .font(.system(size: 11, design: .monospaced))
             }
-            if moment.outstanding.count > 5 {
+            if moment.outstanding.count > Self.queueRows {
                 GridRow {
-                    Text("e mais \(moment.outstanding.count - 5)").font(.system(size: 11)).foregroundStyle(Theme.tertiary).gridCellColumns(4)
+                    Text("e mais \(moment.outstanding.count - Self.queueRows)").font(.system(size: 11)).foregroundStyle(Theme.tertiary).gridCellColumns(4)
                 }
             }
         }
@@ -318,7 +335,7 @@ struct SenderInspector: View {
                         Text(checkpoint.title).font(.system(size: 20, weight: .bold))
                         MarkdownText(text: checkpoint.summary, size: 13.5)
                     }
-                    if let tip { TipBox(title: tip.0, text: tip.1) }
+                    if let tip { TipBox(title: tip.title, text: tip.text) }
                     Button { app.route = .checkpoint(checkpoint.id) } label: {
                         Label("Escrever o meu emissor", systemImage: "chevron.left.forwardslash.chevron.right")
                     }
@@ -332,7 +349,7 @@ struct SenderInspector: View {
     }
 
     /// O que olhar agora, pelo estado do emissor neste passo.
-    private var tip: (String, String)? {
+    private var tip: (title: String, text: String)? {
         guard let trace = lab.trace else { return nil }
         let moment = trace.moment(atStep: lab.step)
         let current = trace.messages.last { $0.sentStep == lab.step }
@@ -359,6 +376,7 @@ struct SenderInspector: View {
 
 /// As regras de ouro de uma peça, numeradas.
 struct RulesBox: View {
+    @Environment(\.textScale) private var scale
     let rules: [String]
 
     var body: some View {
@@ -367,32 +385,34 @@ struct RulesBox: View {
             ForEach(Array(rules.enumerated()), id: \.offset) { i, rule in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(i + 1).").fontWeight(.bold)
-                    Text(MarkdownText.attributed(rule, size: 12))
+                    Text(MarkdownText.attributed(rule, size: 12 * scale))
                 }
-                .font(.system(size: 12))
+                .font(.system(size: 12 * scale))
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .card(radius: 12)
     }
 }
 
+/// Uma dica curta no painel, num cartão levemente tingido para se destacar do texto.
 struct TipBox: View {
+    @Environment(\.textScale) private var scale
     let title: String
     let text: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 12.5, weight: .bold))
-            Text(text).font(.system(size: 12)).foregroundStyle(Theme.prose).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.system(size: 12.5 * scale, weight: .bold)).foregroundStyle(Theme.text)
+            Text(text).font(.system(size: 12 * scale)).foregroundStyle(Theme.prose).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Stage.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Stage.border))
+        .card(radius: 12, fill: Theme.link.opacity(0.1))
+        .accessibilityElement(children: .combine)
     }
 }

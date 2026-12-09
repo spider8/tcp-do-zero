@@ -51,7 +51,7 @@ final class ChallengeBoard {
         let files = lab.started.map { SourceFile(name: $0.id, code: progress.progress($0.id).code ?? $0.starter) }
         let outcome: Outcome = switch await runner.run(scenario: challenge.id, files: files) {
         case .finished(let sim): .verdict(challenge.verdict(sim))
-        case .compileFailed(let error): .problem("\(error.file).ts, linha \(error.line ?? 0): \(error.message)")
+        case .compileFailed(let error): .problem("\(error.file).ts\(error.line.map { ", linha \($0)" } ?? ""): \(error.message)")
         case .timeout: .problem("A simulação passou de \(Int(NetworkRunner.timeLimit)) s. Provável laço infinito numa peça.")
         case .failed(let message): .problem(message)
         }

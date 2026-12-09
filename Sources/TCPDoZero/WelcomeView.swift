@@ -9,13 +9,18 @@ struct WelcomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("TCP do zero").font(.system(size: 34, weight: .bold))
+                    Text("TCP do zero").font(.system(size: 34, weight: .bold)).foregroundStyle(Theme.text)
                     Text("do byte ao roteador, numa rede de bolso")
                         .font(.system(size: 16))
                         .foregroundStyle(Theme.secondary)
                 }
                 StackMap()
                 StatusLegend()
+                Label("Não tem checkpoint 4. No CS 144 ele mede a internet de verdade, e aqui a rede é simulada; a numeração segue a do curso.",
+                      systemImage: "info.circle")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 shortcuts
             }
             .padding(.horizontal, 28)
@@ -27,29 +32,50 @@ struct WelcomeView: View {
         .task { await app.lab.loadIfStale() }
     }
 
+    /// Uma `Grid`, e não `LazyVGrid`: só ela dá a altura da linha a todos os cartões dela.
     private var shortcuts: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            if let next = app.nextCheckpoint {
-                let saved = app.progress.progress(next.id)
-                ShortcutCard(
-                    symbol: "arrow.right.circle.fill",
-                    title: "Continuar: \(next.title)",
-                    text: saved.total > 0 && !saved.solved
-                        ? "\(saved.passed) de \(saved.total) testes passando. \(next.concept.prefix(1).uppercased() + next.concept.dropFirst())."
-                        : "Checkpoint \(next.number): \(next.concept).",
-                    prominent: true
-                ) { app.route = .checkpoint(next.id) }
-            } else {
-                ShortcutCard(symbol: "checkmark.seal.fill", title: "A pilha é toda sua",
-                             text: "As seis peças passaram em todos os testes. Ligue Minhas peças na rede e veja tudo rodando.",
-                             prominent: true) { app.route = .network }
+        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            GridRow {
+                continueCard.gridCellColumns(2)
             }
-            ShortcutCard(symbol: "point.3.connected.trianglepath.dotted", title: "Rede de bolso",
-                         text: "Rode um cenário passo a passo e abra qualquer quadro em trânsito.") { app.route = .network }
-            ShortcutCard(symbol: "chart.xyaxis.line", title: "Tempo × sequência",
-                         text: "A conexão vista pelo emissor: perdas e retransmissões saltam à vista.") { app.route = .sender }
-            ShortcutCard(symbol: "flag.checkered", title: "Desafios · \(app.challenges.wonCount) de \(Challenge.all.count)",
-                         text: "A pilha inteira com prazo: 64 KB por um link que perde um em cada cinco segmentos, em menos de 100 s.") { app.route = .challenges }
+            GridRow {
+                fundamentals
+                ShortcutCard(symbol: "point.3.connected.trianglepath.dotted", title: "Rede de bolso",
+                             text: "Rode um cenário passo a passo e abra qualquer quadro em trânsito.") { app.route = .network }
+            }
+            GridRow {
+                ShortcutCard(symbol: "chart.xyaxis.line", title: "Emissor e retransmissão",
+                             text: "O gráfico tempo × sequência da conexão: perdas e retransmissões saltam à vista.") { app.route = .sender }
+                ShortcutCard(symbol: "flag.checkered", title: "Desafios · \(app.challenges.wonCount) de \(Challenge.all.count)",
+                             text: "A pilha inteira com prazo: 64 KB por um link que perde um em cada cinco segmentos, em menos de 100 s.") { app.route = .challenges }
+            }
+        }
+    }
+
+    @ViewBuilder private var continueCard: some View {
+        if let next = app.nextCheckpoint {
+            let saved = app.progress.progress(next.id)
+            ShortcutCard(
+                symbol: "arrow.right.circle.fill",
+                title: "Continuar: \(next.title)",
+                text: saved.total > 0 && !saved.solved
+                    ? "\(saved.passed) de \(saved.total) testes passando. \(next.concept.prefix(1).uppercased() + next.concept.dropFirst())."
+                    : "Checkpoint \(next.number): \(next.concept).",
+                prominent: true
+            ) { app.route = .checkpoint(next.id) }
+        } else {
+            ShortcutCard(symbol: "checkmark.seal.fill", title: "A pilha é toda sua",
+                         text: "As \(app.book.checkpoints.count) peças passaram em todos os testes. Ligue Minhas peças na rede e veja tudo rodando.",
+                         prominent: true) { app.route = .network }
+        }
+    }
+
+    private var fundamentals: some View {
+        let read = app.readings.filter { app.progress.isRead($0.id) }.count
+        let next = app.readings.first { !app.progress.isRead($0.id) } ?? app.readings.first
+        return ShortcutCard(symbol: "book", title: "Fundamentos · \(read) de \(app.readings.count) lidos",
+                            text: "Camadas, endereços, uma conexão do começo ao fim e o que fazer com a perda. Leia antes ou no meio dos checkpoints.") {
+            if let next { app.route = .reading(next.id) }
         }
     }
 }
@@ -57,12 +83,13 @@ struct WelcomeView: View {
 /// As camadas de ana e web à esquerda, o roteador no meio do caminho à direita.
 private struct StackMap: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let mine = app.book.checkpoints.filter { app.status($0) == .mine }.count
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Mapa da sua pilha").font(.system(size: 15, weight: .bold))
+                Text("Mapa da sua pilha").font(.system(size: 15, weight: .bold)).foregroundStyle(Stage.text)
                 Spacer()
                 Text("\(mine) de \(app.book.checkpoints.count) peças são suas")
                     .font(.system(size: 12, weight: .semibold))
@@ -74,9 +101,16 @@ private struct StackMap: View {
                     AppLayer()
                     layer("bytestream")
                     layer("reassembler")
-                    HStack(spacing: 6) {
-                        layer("receiver")
-                        layer("sender")
+                    // Lado a lado quando cabe; numa janela estreita, um embaixo do outro.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 6) {
+                            layer("receiver")
+                            layer("sender")
+                        }
+                        VStack(spacing: 6) {
+                            layer("receiver")
+                            layer("sender")
+                        }
                     }
                     layer("interface")
                 }
@@ -96,15 +130,13 @@ private struct StackMap: View {
             }
         }
         .padding(18)
-        .background { StageBackground() }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Stage.border))
+        .stage()
     }
 
     @ViewBuilder private func layer(_ id: String) -> some View {
         if let checkpoint = app.book.checkpoint(id: id) {
             LayerButton(checkpoint: checkpoint, status: app.status(checkpoint), selected: app.mapPiece == id) {
-                withAnimation(.smooth(duration: 0.2)) { app.mapPiece = id }
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.2)) { app.mapPiece = id }
             }
         }
     }
@@ -114,7 +146,7 @@ private struct AppLayer: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Aplicação").font(.system(size: 13, weight: .semibold))
+                Text("Aplicação").font(.system(size: 13, weight: .semibold)).foregroundStyle(Stage.text)
                 Text("lê e escreve bytes").font(.system(size: 11)).foregroundStyle(Stage.muted)
             }
             Spacer()
@@ -137,9 +169,10 @@ private struct LayerButton: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Stage.text)
-                    Text("checkpoint \(checkpoint.number)").font(.system(size: 11, design: .monospaced)).foregroundStyle(Stage.muted)
+                    Text(checkpoint.title).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(Stage.text)
+                    Text("\(checkpoint.role) · checkpoint \(checkpoint.number)").font(.system(size: 11)).foregroundStyle(Stage.muted)
                 }
+                .lineLimit(1)
                 Spacer(minLength: 6)
                 StatusBadge(status: status)
             }
@@ -155,15 +188,32 @@ private struct LayerButton: View {
         }
         .buttonStyle(.plain)
         .help(checkpoint.concept)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// O papel de cada peça em português e o capítulo dos Fundamentos que a explica. O nome da
+/// classe vem primeiro em toda parte: é o que o aluno escreve.
+private extension Checkpoint {
+    var role: String {
+        switch id {
+        case "bytestream": "fila de bytes"
+        case "reassembler": "remontador"
+        case "receiver": "receptor"
+        case "sender": "emissor"
+        case "interface": "interface de rede e ARP"
+        case "router": "roteador"
+        default: concept
+        }
     }
 
-    private var name: String {
-        switch checkpoint.id {
-        case "receiver": "Receptor"
-        case "sender": "Emissor"
-        case "interface": "Interface de rede e ARP"
-        case "router": "Roteador r1"
-        default: checkpoint.title
+    var chapter: String? {
+        switch id {
+        case "bytestream": "camadas"
+        case "reassembler", "receiver": "conexao"
+        case "sender": "perda"
+        case "interface", "router": "enderecos"
+        default: nil
         }
     }
 }
@@ -175,7 +225,7 @@ struct StatusBadge: View {
         let (text, color): (String, Color) = switch status {
         case .mine: ("sua", Theme.pass)
         case .building: ("em construção", Theme.warn)
-        case .reference: ("referência", Stage.muted)
+        case .reference: ("referência", Theme.secondary)
         }
         Text(text)
             .font(.system(size: 10, weight: .bold))
@@ -242,6 +292,7 @@ private struct ShortcutCard: View {
                 Image(systemName: symbol)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(prominent ? Theme.pass : Theme.link)
+                    .accessibilityHidden(true)
                 Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.text)
                 Text(text)
                     .font(.system(size: 12))
@@ -250,10 +301,13 @@ private struct ShortcutCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-            .background(prominent ? Theme.pass.opacity(0.08) : Theme.fill, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                .strokeBorder(prominent ? Theme.pass.opacity(0.3) : Theme.hairline))
+            .frame(maxWidth: .infinity, minHeight: 104, maxHeight: .infinity, alignment: .topLeading)
+            .card(fill: prominent ? Theme.pass.opacity(0.08) : Theme.fill)
+            .overlay {
+                if prominent {
+                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Theme.pass.opacity(0.3))
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -273,12 +327,28 @@ struct WelcomeInspector: View {
                 VStack(alignment: .leading, spacing: 14) {
                     LabelText("Peça selecionada")
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(checkpoint.reading?.title ?? checkpoint.title).font(.system(size: 20, weight: .bold))
-                        Text("Checkpoint \(checkpoint.number) · \(checkpoint.pieces.joined(separator: ", "))")
-                            .font(.system(size: 11.5, design: .monospaced))
+                        Text(checkpoint.title).font(.system(size: 20, weight: .bold, design: .monospaced)).foregroundStyle(Theme.text)
+                        Text("Checkpoint \(checkpoint.number) · \(checkpoint.role)")
+                            .font(.system(size: 12))
                             .foregroundStyle(Theme.secondary)
+                        if checkpoint.pieces != [checkpoint.title] {
+                            Text("Você escreve \(checkpoint.pieces.joined(separator: ", "))")
+                                .font(.system(size: 11.5, design: .monospaced))
+                                .foregroundStyle(Theme.secondary)
+                        }
+                    }
+                    if let title = checkpoint.reading?.title {
+                        Text(title).font(.headline).foregroundStyle(Theme.text)
                     }
                     MarkdownText(text: firstParagraph(checkpoint), size: 13)
+                    if let chapter = app.readings.first(where: { $0.id == checkpoint.chapter }) {
+                        Button { app.route = .reading(chapter.id) } label: {
+                            Label("Fundamentos: \(chapter.title)", systemImage: "book")
+                        }
+                        .buttonStyle(.link)
+                        .font(.system(size: 12))
+                        .help("Abrir o capítulo dos Fundamentos que explica esta peça")
+                    }
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                         row("Testes", saved.total > 0 ? "\(saved.passed) de \(saved.total)" : "ainda não rodou")
                         row("Roda em", checkpoint.id == "router" ? "r1" : "ana, bia e web")
