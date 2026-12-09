@@ -194,6 +194,13 @@ test('O último pedaço que não coube', (t, P) => {
   const tape = open(t, P, 4);
   tape.insert(0, 'abcdef', true);
   check(t, tape, { peek: 'abcd', pending: 0, closed: false });
+  /* O fim do fluxo já é conhecido: os dois bytes que faltavam chegam sem a marca de último,
+     e a saída só fecha com o segundo. */
+  tape.read(4);
+  tape.insert(4, 'e');
+  check(t, tape, { peek: 'e', pending: 0, closed: false });
+  tape.insert(5, 'f');
+  check(t, tape, { peek: 'ef', pending: 0, closed: true });
 });
 
 test('Muitos pedaços', (t, P) => {

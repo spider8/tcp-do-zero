@@ -203,6 +203,15 @@ test('Aprender de novo renova a entrada', (t, P) => {
   sent(t, w, [ASK_GW]);
 });
 
+test('Um MAC novo troca o antigo', (t, P) => {
+  const w = open(t, P);
+  recv(t, w, arpReply(GW_MAC, GW_IP));
+  /* A placa do gateway foi trocada: o mesmo IP agora responde de outro MAC. */
+  recv(t, w, arpReply(OTHER_MAC, GW_IP));
+  send(t, w, datagram(ME_IP, '192.168.7.10'), GW_IP);
+  sent(t, w, [`IPv4 ${ME_IP}→192.168.7.10 ttl=64 → ${OTHER_MAC}`]);
+});
+
 test('Aprende com um pedido, mesmo por outro IP', (t, P) => {
   const w = open(t, P);
   send(t, w, datagram(ME_IP, PEER_IP), PEER_IP);

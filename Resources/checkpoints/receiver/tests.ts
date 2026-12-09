@@ -238,3 +238,19 @@ test('A volta no meio da conexão', (t, P) => {
   send(t, c, 15, 3982);
   stream(t, c, { peek: 'abcdefghijklmnopqr', isClosed: true });
 });
+
+test('A referência do unwrap é o próximo byte esperado', (t, P) => {
+  /* Uma fila que já recebeu três voltas de 2³² bytes. O mesmo seqno já passou três vezes, e só
+     o checkpoint certo acha a volta em que a conversa está. */
+  class LongStream extends P.ByteStream {
+    bytesPushed(): number { return super.bytesPushed() + 3 * TWO_32; }
+  }
+  const c = {} as Conn;
+  t.do('out = um ByteStream(4000) em que bytesPushed() já passou de 3·2³²', () => { c.out = new LongStream(4000); });
+  t.do('new TCPReceiver(new Reassembler(out), out)', () => { c.r = new P.TCPReceiver(new P.Reassembler(c.out), c.out); });
+  receive(t, c, { seqno: 100, SYN: true });
+  send(t, c, 101, 4000);
+  receive(t, c, { seqno: 101, payload: 'abc' });
+  send(t, c, 104, 3997);
+  stream(t, c, { peek: 'abc' });
+});

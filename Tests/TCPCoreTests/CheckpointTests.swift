@@ -35,11 +35,20 @@ func solutionPassesEveryTest(id: String) async throws {
     }
 }
 
+/// O código inicial carrega e falha numa conferência, com esperado e obtido, e não numa exceção
+/// nem no prazo: o primeiro erro que o aluno vê já diz o que falta.
 @Test(arguments: book.checkpoints.map(\.id))
-func starterFailsSomething(id: String) async throws {
+func starterFailsOnAnExpectation(id: String) async throws {
     let checkpoint = try #require(book.checkpoint(id: id))
     let runs = try await results(checkpoint.id, checkpoint.starter)
-    #expect(runs.contains { !$0.passed })
+    let failed = runs.filter { !$0.passed }
+    #expect(failed.count >= runs.count - 1)
+    for run in failed {
+        #expect(run.outcome == .failed, "\(checkpoint.id): \(run.name)")
+        let step = try #require(run.firstFailure)
+        #expect(step.kind == .check)
+        #expect(step.error == nil, "\(checkpoint.id): \(run.name) lança \(step.error ?? "")")
+    }
 }
 
 @Test func namesAreListedBeforeRunning() async throws {

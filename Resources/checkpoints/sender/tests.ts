@@ -310,6 +310,19 @@ test('Retransmite só o mais antigo, com recuo exponencial', (t, P) => {
   inFlight(t, c, 4);
 });
 
+test('Depois de retransmitir, o temporizador recomeça do zero', (t, P) => {
+  const c = open(t, P, 640);
+  connect(t, c, 100);
+  write(t, c, 'ab');
+  push(t, c, ["seq 1 'ab'"]);
+  /* O tick passou 50 ms do RTO. O que sobrou não entra na conta seguinte: o novo RTO, de
+     200 ms, começa a contar agora. */
+  tick(t, c, 150, ["seq 1 'ab'"]);
+  tick(t, c, 199, []);
+  tick(t, c, 1, ["seq 1 'ab'"]);
+  retransmissions(t, c, 2);
+});
+
 test('O SYN também dobra o RTO', (t, P) => {
   const c = open(t, P, 31);
   push(t, c, ['SYN 0']);

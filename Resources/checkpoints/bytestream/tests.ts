@@ -109,8 +109,10 @@ test('Escrever depois de fechar', (t, P) => {
 test('Erro', (t, P) => {
   const s = open(t, P, 15);
   check(t, s, { hasError: false });
+  push(t, s, 'ab');
   t.do('setError()', () => s.setError());
-  check(t, s, { hasError: true });
+  /* O erro é só uma marca: a fila não fecha e o que estava guardado continua lá. */
+  check(t, s, { hasError: true, isClosed: false, peek: 'ab' });
 });
 
 test('Muitas escritas e leituras', (t, P) => {
