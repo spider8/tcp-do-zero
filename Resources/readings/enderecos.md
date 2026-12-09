@@ -46,7 +46,7 @@ ana sabe o IP do próximo salto, mas o Ethernet só entrega por MAC. O ARP resol
 
 Enquanto a resposta não vem, o datagrama espera numa fila da interface. Depois, o par IP e MAC fica num cache por 30 s, e os próximos quadros saem na hora: os segmentos seguintes de ana levam 21 ms até web, contra os 63 ms do primeiro SYN.
 
-A LAN da rede de bolso é um **hub**: todo quadro chega a todos os ligados nela. bia recebe o pedido de ana e aprende o MAC dela de graça, porque a interface aprende com todo ARP que ouve. Quadros endereçados a outro MAC chegam a bia e são ignorados. Já a resposta de r1 vai só para ana, então bia não aprende o MAC de r1 por ela: no cenário Roteamento, ana precisa perguntar por 10.0.0.1 mesmo depois de bia ter perguntado a mesma coisa.
+A LAN da rede de bolso é um **hub**: todo quadro chega a todos os ligados nela. bia recebe o pedido de ana e aprende o MAC dela de graça, porque a interface aprende com todo ARP que ouve. A RFC 826 é mais contida: quem não é o alvo do pedido só atualiza uma entrada que já tinha, e não cria uma nova; esta pilha segue o CS 144 e guarda todas. Quadros endereçados a outro MAC chegam a bia e são ignorados. Já a resposta de r1 vai só para ana, então bia não aprende o MAC de r1 por ela: no cenário Roteamento, ana precisa perguntar por 10.0.0.1 mesmo depois de bia ter perguntado a mesma coisa.
 
 Um pedido sem resposta vale 5 s. Passado esse tempo, a interface desiste, descarta o que esperava e pergunta de novo no próximo datagrama.
 

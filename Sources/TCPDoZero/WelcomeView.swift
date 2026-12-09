@@ -84,6 +84,7 @@ struct WelcomeView: View {
 private struct StackMap: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var width = CGFloat.infinity
 
     var body: some View {
         let mine = app.book.checkpoints.filter { app.status($0) == .mine }.count
@@ -95,42 +96,57 @@ private struct StackMap: View {
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(mine > 0 ? Theme.pass : Theme.secondary)
             }
-            HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    LabelText("Em ana e em web", color: Stage.muted)
-                    AppLayer()
-                    layer("bytestream")
-                    layer("reassembler")
-                    // Lado a lado quando cabe; numa janela estreita, um embaixo do outro.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 6) {
-                            layer("receiver")
-                            layer("sender")
-                        }
-                        VStack(spacing: 6) {
-                            layer("receiver")
-                            layer("sender")
-                        }
-                    }
-                    layer("interface")
+            // Duas colunas quando cabem os nomes das peças inteiros; numa janela estreita, uma só.
+            if width >= 640 {
+                HStack(alignment: .top, spacing: 16) {
+                    ends.frame(maxWidth: .infinity)
+                    middle.frame(width: 270)
                 }
-                .frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 6) {
-                    LabelText("No meio do caminho", color: Stage.muted)
-                    layer("router")
-                    RouteTableMini()
-                    Spacer(minLength: 8)
-                    LabelText("Fios", color: Stage.muted)
-                    Text("LAN 10.0.0.0/24 · hub · 1 ms\nr1 ↔ web · 20 ms\nr1 ↔ provedor · 20 ms")
-                        .font(.subheadline.monospaced())
-                        .foregroundStyle(Stage.address)
-                        .lineSpacing(3)
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
+                    ends
+                    middle
                 }
-                .frame(width: 270)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .padding(18)
         .stage()
+    }
+
+    private var ends: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabelText("Em ana e em web", color: Stage.muted)
+            AppLayer()
+            layer("bytestream")
+            layer("reassembler")
+            // Lado a lado quando cabe; numa janela estreita, um embaixo do outro.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    layer("receiver")
+                    layer("sender")
+                }
+                VStack(spacing: 6) {
+                    layer("receiver")
+                    layer("sender")
+                }
+            }
+            layer("interface")
+        }
+    }
+
+    private var middle: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabelText("No meio do caminho", color: Stage.muted)
+            layer("router")
+            RouteTableMini()
+            Spacer(minLength: 8)
+            LabelText("Fios", color: Stage.muted)
+            Text("LAN 10.0.0.0/24 · hub · 1 ms\nr1 ↔ web · 20 ms\nr1 ↔ provedor · 20 ms")
+                .font(.subheadline.monospaced())
+                .foregroundStyle(Stage.address)
+                .lineSpacing(3)
+        }
     }
 
     @ViewBuilder private func layer(_ id: String) -> some View {
