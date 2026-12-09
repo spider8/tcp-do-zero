@@ -2,6 +2,40 @@ import AppKit
 import SwiftUI
 import TCPCore
 
+extension NSColor {
+    convenience init(hex: UInt32, alpha: CGFloat = 1) {
+        self.init(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: alpha
+        )
+    }
+
+    /// Uma cor por aparência. Sem a versão de alto contraste, vale a comum.
+    static func adaptive(dark: NSColor, light: NSColor, darkHC: NSColor? = nil, lightHC: NSColor? = nil) -> NSColor {
+        NSColor(name: nil) { appearance in
+            switch appearance.bestMatch(from: [.darkAqua, .aqua, .accessibilityHighContrastDarkAqua, .accessibilityHighContrastAqua]) {
+            case .accessibilityHighContrastDarkAqua: darkHC ?? dark
+            case .accessibilityHighContrastAqua: lightHC ?? light
+            case .darkAqua: dark
+            default: light
+            }
+        }
+    }
+
+    static func adaptive(dark: UInt32, light: UInt32, darkHC: UInt32? = nil, lightHC: UInt32? = nil) -> NSColor {
+        adaptive(dark: NSColor(hex: dark), light: NSColor(hex: light),
+                 darkHC: darkHC.map { NSColor(hex: $0) }, lightHC: lightHC.map { NSColor(hex: $0) })
+    }
+
+    /// Véu sobre o fundo: branco no escuro, preto no claro, mais forte com alto contraste.
+    static func veil(_ alpha: CGFloat, highContrast: CGFloat) -> NSColor {
+        adaptive(dark: NSColor(white: 1, alpha: alpha), light: NSColor(white: 0, alpha: alpha * 0.9),
+                 darkHC: NSColor(white: 1, alpha: highContrast), lightHC: NSColor(white: 0, alpha: highContrast))
+    }
+}
+
 extension Color {
     init(hex: UInt32, opacity: Double = 1) {
         self.init(
@@ -12,47 +46,58 @@ extension Color {
             opacity: opacity
         )
     }
-}
 
-/// Cores e tipos do protótipo "TCP do zero", os mesmos do Parsers e do SQL a fundo.
-enum Theme {
-    static let text = Color(hex: 0xECECEE)
-    static let prose = Color(hex: 0xE4E4E6)
-    static let secondary = Color(hex: 0x98989D)
-    static let tertiary = Color(hex: 0x6E6E73)
-    static let link = Color(hex: 0x6AA5FF)
-    /// Tinta dos botões principais (`.buttonStyle(.glassProminent).tint(Theme.accent)`).
-    static let accent = Color(hex: 0x3567E0)
-    /// Fundo do editor e da margem de números.
-    static let panel = Color(hex: 0x1A1A1C)
-    static let panelRaised = Color(hex: 0x2A2A2D)
-    static let cardRadius: CGFloat = 14
-    static let innerRadius: CGFloat = 10
-    /// Fundos que podem cair no painel translúcido: branco com opacidade funciona nos dois fundos.
-    static let fill = Color.white.opacity(0.05)
-    static let selection = Color.white.opacity(0.09)
-    static let hairline = Color.white.opacity(0.08)
-    static let pass = Color(hex: 0x5BC98A)
-    static let fail = Color(hex: 0xF0716B)
-    static let warn = Color(hex: 0xF2B15C)
-
-    static let screenTitle = Font.system(size: 22, weight: .bold)
-
-    /// Rótulo em caixa alta e monoespaçado ("CAMADAS", "EMISSOR").
-    static func label(_ size: CGFloat = 10) -> Font {
-        .system(size: size, weight: .semibold, design: .monospaced)
+    static func adaptive(dark: UInt32, light: UInt32, darkHC: UInt32? = nil, lightHC: UInt32? = nil) -> Color {
+        Color(nsColor: .adaptive(dark: dark, light: light, darkHC: darkHC, lightHC: lightHC))
     }
 }
 
-/// Cores do código, as mesmas do Parsers.
+/// Cores e tipos do TCP do zero. Cada cor tem versão clara, escura e de alto contraste; os
+/// textos passam de 4,5:1 sobre o fundo da janela e dos cartões nas duas aparências.
+enum Theme {
+    static let text = Color.adaptive(dark: 0xECECEE, light: 0x1D1D1F, darkHC: 0xFFFFFF, lightHC: 0x000000)
+    static let prose = Color.adaptive(dark: 0xE4E4E6, light: 0x2C2C2E, darkHC: 0xFFFFFF, lightHC: 0x000000)
+    static let secondary = Color.adaptive(dark: 0xB0B0B5, light: 0x636366, darkHC: 0xD1D1D6, lightHC: 0x3A3A3C)
+    /// Para o que acompanha um texto principal: unidades, separadores, números de linha.
+    static let tertiary = Color.adaptive(dark: 0x98989D, light: 0x7A7A80, darkHC: 0xB0B0B5, lightHC: 0x545458)
+    static let link = Color.adaptive(dark: 0x7DB2FF, light: 0x0058C7, darkHC: 0xA8CBFF, lightHC: 0x003F99)
+    /// Tinta dos botões principais: a cor de destaque escolhida nos Ajustes do Sistema.
+    static let accent = Color.accentColor
+    /// A marca da rede de bolso no topo da barra lateral.
+    static let brand = Color(hex: 0x17907E)
+    /// Fundo do editor e da margem de números.
+    static let panel = Color.adaptive(dark: 0x1A1A1C, light: 0xFFFFFF)
+    static let panelRaised = Color.adaptive(dark: 0x2A2A2D, light: 0xF2F2F7)
+    static let cardRadius: CGFloat = 14
+    static let innerRadius: CGFloat = 10
+    /// Fundos que podem cair no painel translúcido: um véu, e não uma cor opaca.
+    static let fill = Color(nsColor: .veil(0.05, highContrast: 0.1))
+    static let selection = Color(nsColor: .veil(0.09, highContrast: 0.18))
+    static let hairline = Color(nsColor: .veil(0.08, highContrast: 0.35))
+    static let inlineCode = Color(nsColor: .veil(0.09, highContrast: 0.16))
+    static let pass = Color.adaptive(dark: 0x5BC98A, light: 0x1A7A43, darkHC: 0x7DDCA4, lightHC: 0x0F5C30)
+    static let fail = Color.adaptive(dark: 0xFF847D, light: 0xC4302B, darkHC: 0xFFA19B, lightHC: 0x9E1F1A)
+    static let warn = Color.adaptive(dark: 0xF2B15C, light: 0x9A5800, darkHC: 0xFFC97F, lightHC: 0x7A4500)
+
+    static let screenTitle = Font.title.bold()
+    /// O menor corpo de texto do app: 10 pt é o mínimo do macOS.
+    static let minimumSize: CGFloat = 10
+
+    /// Rótulo em caixa alta e monoespaçado ("CAMADAS", "EMISSOR").
+    static func label(_ size: CGFloat = 10) -> Font {
+        .system(size: max(size, minimumSize), weight: .semibold, design: .monospaced)
+    }
+}
+
+/// Cores do código: as do Parsers no escuro, e uma versão para o fundo branco.
 enum TokenPalette {
-    static let number = Color(hex: 0xF2B15C)
-    static let op = Color(hex: 0xF681B4)
-    static let identifier = Color(hex: 0x86AEFF)
-    static let punctuation = Color(hex: 0xA9B2C4)
-    static let type = Color(hex: 0x58D3C4)
-    static let keyword = Color(hex: 0xBEA4FF)
-    static let string = Color(hex: 0x8FD49A)
+    static let number = Color.adaptive(dark: 0xF2B15C, light: 0x9A5800)
+    static let op = Color.adaptive(dark: 0xF681B4, light: 0xB0336B)
+    static let identifier = Color.adaptive(dark: 0x86AEFF, light: 0x1F5FBF)
+    static let punctuation = Color.adaptive(dark: 0xA9B2C4, light: 0x5B6478)
+    static let type = Color.adaptive(dark: 0x58D3C4, light: 0x0B7A6E)
+    static let keyword = Color.adaptive(dark: 0xBEA4FF, light: 0x7B3FC4)
+    static let string = Color.adaptive(dark: 0x8FD49A, light: 0x2E7D32)
 }
 
 /// O palco da rede: azul-noite com grade, como no protótipo.
@@ -72,17 +117,17 @@ enum Stage {
 enum SegmentPalette {
     static func color(_ tag: FrameTag) -> Color {
         switch tag {
-        case .arp: Color(hex: 0xBEA4FF)
-        case .syn: Color(hex: 0xF2B15C)
-        case .ack: Color(hex: 0x58D3C4)
-        case .data: Color(hex: 0x86AEFF)
-        case .fin: Color(hex: 0xF681B4)
+        case .arp: TokenPalette.keyword
+        case .syn: TokenPalette.number
+        case .ack: TokenPalette.type
+        case .data: TokenPalette.identifier
+        case .fin: TokenPalette.op
         case .rst: Theme.fail
         }
     }
 
     static let lost = Theme.fail
-    static let retransmit = Color(hex: 0xF5B964)
+    static let retransmit = Color.adaptive(dark: 0xF5B964, light: 0x9A5800)
 }
 
 struct LabelText: View {
@@ -95,7 +140,8 @@ struct LabelText: View {
     }
 
     var body: some View {
-        Text(text.uppercased())
+        Text(text)
+            .textCase(.uppercase)
             .font(Theme.label())
             .tracking(1.2)
             .foregroundStyle(color)
@@ -165,12 +211,8 @@ struct BehindWindowMaterial: NSViewRepresentable {
     }
 }
 
-extension Theme {
-    /// Fundo do `código` no meio do texto.
-    static let inlineCode = Color.white.opacity(0.09)
-}
-
-/// Pílula de estado ("Resolvido", "3 de 13 testes") em vidro tingido.
+/// Pílula de estado ("Resolvido", "3 de 13 testes"). Fica no conteúdo, então leva um
+/// preenchimento tingido, e não vidro: o vidro é da camada dos controles.
 struct Pill: View {
     let text: String
     var color: Color = Theme.secondary
@@ -178,14 +220,14 @@ struct Pill: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 9, weight: .bold)) }
+            if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .bold)) }
             Text(text)
         }
-        .font(.system(size: 10.5, weight: .semibold))
+        .font(.subheadline.weight(.semibold))
         .foregroundStyle(color)
         .padding(.horizontal, 9)
         .frame(height: 20)
-        .glassEffect(.regular.tint(color.opacity(0.18)), in: .capsule)
+        .background(color.opacity(0.16), in: .capsule)
     }
 }
 
@@ -195,17 +237,29 @@ struct KeyHint: View {
 
     var body: some View {
         Text(keys)
-            .font(.system(size: 11, weight: .regular))
-            .opacity(0.7)
+            .font(.subheadline)
+            .opacity(0.85)
     }
 }
 
 /// O Markdown dos enunciados e dicas: parágrafos separados por linha em branco, `código` e
 /// **negrito**.
 struct MarkdownText: View {
-    let text: String
-    var size: CGFloat = 14
-    var color: Color = Theme.prose
+    @Environment(\.textScale) private var scale
+    private let blocks: [Block]
+    private let baseSize: CGFloat
+    private let color: Color
+    private let design: Font.Design
+    /// Entrelinha, em fração do corpo.
+    private let leading: CGFloat
+
+    init(text: String, size: CGFloat = 14, color: Color = Theme.prose, design: Font.Design = .default, leading: CGFloat = 0.25) {
+        blocks = Self.blocks(text)
+        baseSize = size
+        self.color = color
+        self.design = design
+        self.leading = leading
+    }
 
     enum Block: Hashable {
         case paragraph(String)
@@ -214,9 +268,11 @@ struct MarkdownText: View {
         case code(String)
     }
 
+    private var size: CGFloat { baseSize * scale }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: size * 0.7) {
-            ForEach(Array(Self.blocks(text).enumerated()), id: \.offset) { _, block in
+        VStack(alignment: .leading, spacing: size * 0.75) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 view(block)
             }
         }
@@ -229,14 +285,16 @@ struct MarkdownText: View {
             prose(text)
         case .heading(let text):
             Text(text)
-                .font(.system(size: size * 1.3, weight: .bold))
+                .font(.system(size: size * 1.2, weight: .bold))
                 .foregroundStyle(Theme.text)
-                .padding(.top, size * 0.6)
+                .padding(.top, size * 0.7)
+                .accessibilityAddTraits(.isHeader)
+                .id(text)
         case .list(let items):
             VStack(alignment: .leading, spacing: size * 0.35) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("•").foregroundStyle(Theme.tertiary)
+                        Text("•").foregroundStyle(Theme.tertiary).accessibilityHidden(true)
                         prose(item)
                     }
                 }
@@ -244,22 +302,22 @@ struct MarkdownText: View {
         case .code(let code):
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(code)
-                    .font(.system(size: size * 0.82, design: .monospaced))
+                    .font(.system(size: max(size * 0.78, Theme.minimumSize + 1), design: .monospaced))
                     .foregroundStyle(Theme.text)
                     .lineSpacing(3)
                     .fixedSize()
                     .padding(12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline))
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous).strokeBorder(Theme.hairline))
         }
     }
 
     private func prose(_ text: String) -> some View {
-        Text(Self.attributed(text, size: size))
+        Text(Self.attributed(text, size: size, design: design))
             .foregroundStyle(color)
-            .lineSpacing(size * 0.25)
+            .lineSpacing(size * leading)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -313,21 +371,39 @@ struct MarkdownText: View {
         return blocks
     }
 
-    static func attributed(_ markdown: String, size: CGFloat) -> AttributedString {
+    static func attributed(_ markdown: String, size: CGFloat, design: Font.Design = .default) -> AttributedString {
         var out = (try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
             ?? AttributedString(markdown)
-        out.font = .system(size: size)
+        out.font = .system(size: size, design: design)
         for run in out.runs {
             guard let intent = run.inlinePresentationIntent else { continue }
             if intent.contains(.code) {
-                out[run.range].font = .system(size: size * 0.9, design: .monospaced)
+                // O monoespaçado parece maior que a serifada no mesmo corpo.
+                out[run.range].font = .system(size: size * (design == .serif ? 0.84 : 0.9), design: .monospaced)
                 out[run.range].backgroundColor = Theme.inlineCode
                 out[run.range].foregroundColor = Theme.text
             } else if intent.contains(.stronglyEmphasized) {
-                out[run.range].font = .system(size: size, weight: .semibold)
+                out[run.range].font = .system(size: size, weight: .semibold, design: design)
                 out[run.range].foregroundColor = Theme.text
+            } else if intent.contains(.emphasized) {
+                out[run.range].font = .system(size: size, design: design).italic()
             }
         }
         return out
+    }
+}
+
+extension EnvironmentValues {
+    /// Escala do texto escolhida em Visualizar ▸ Aumentar o texto (⌘+).
+    @Entry var textScale: CGFloat = 1
+}
+
+/// Os passos de Visualizar ▸ Aumentar/Diminuir o texto, até o dobro do tamanho.
+enum TextScale {
+    static let steps: [Double] = [0.85, 1, 1.15, 1.3, 1.5, 1.75, 2]
+
+    static func step(_ current: Double, by delta: Int) -> Double {
+        let index = steps.firstIndex { $0 >= current - 0.001 } ?? 1
+        return steps[min(max(index + delta, 0), steps.count - 1)]
     }
 }

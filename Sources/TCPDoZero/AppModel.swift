@@ -60,6 +60,9 @@ final class AppModel {
     /// A peça escolhida no mapa das Boas-vindas, pelo id do checkpoint.
     var mapPiece = "bytestream"
 
+    /// O título escolhido no painel de um capítulo; a leitura rola até ele.
+    var readingJump: String?
+
     enum PieceStatus {
         /// Passou em todos os testes.
         case mine

@@ -4,18 +4,47 @@ import TCPCore
 @main
 struct TCPDoZeroApp: App {
     @State private var app = AppModel()
+    @AppStorage("textScale") private var textScale = 1.0
+    @AppStorage("showInspector") private var showInspector = true
 
     var body: some Scene {
-        WindowGroup("TCP do zero") {
+        // Com id fixo, a janela salva continua reconhecível depois de uma atualização. Sem ele o
+        // identificador sai do tipo da view, muda a cada modificador novo, e o macOS "restaura"
+        // uma janela que não existe: o app abre sem janela nenhuma.
+        WindowGroup("TCP do zero", id: "main") {
             ContentView()
                 .environment(app)
                 .environment(app.lab)
+                .environment(\.textScale, textScale)
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 1100, minHeight: 680)
         }
         .defaultSize(width: 1440, height: 900)
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
+            SidebarCommands()
+            CommandGroup(after: .sidebar) {
+                Button(showInspector ? "Esconder o painel" : "Mostrar o painel") { showInspector.toggle() }
+                    .keyboardShortcut("0", modifiers: [.command, .option])
+                Divider()
+                Button("Aumentar o texto") { textScale = TextScale.step(textScale, by: 1) }
+                    .keyboardShortcut("+", modifiers: .command)
+                    .disabled(textScale >= TextScale.steps.last!)
+                Button("Diminuir o texto") { textScale = TextScale.step(textScale, by: -1) }
+                    .keyboardShortcut("-", modifiers: .command)
+                    .disabled(textScale <= TextScale.steps.first!)
+                Button("Tamanho original do texto") { textScale = 1 }
+                    .keyboardShortcut("0", modifiers: .command)
+                    .disabled(textScale == 1)
+            }
+            CommandGroup(replacing: .help) {
+                Button("Boas-vindas e mapa da pilha") { app.route = .welcome }
+                Button("Primeiro capítulo: \(app.readings.first?.title ?? "")") {
+                    if let first = app.readings.first { app.route = .reading(first.id) }
+                }
+                Divider()
+                Link("Site do CS 144 de Stanford", destination: URL(string: "https://cs144.github.io/")!)
+            }
             // Fora da rede e do Emissor, ⌘↩ é o Testar do checkpoint: os itens desligados deixam o
             // atalho passar.
             CommandMenu("Rede") {
@@ -62,7 +91,8 @@ struct ContentView: View {
             ToolbarItem(placement: .navigation) { breadcrumb }
                 .sharedBackgroundVisibility(.hidden)
         }
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        // Sem `.toolbarBackgroundVisibility(.hidden)`: ele também desliga o efeito de borda da
+        // rolagem, e o texto passava por baixo do caminho na barra. O painel segue de altura total.
     }
 
     @ViewBuilder private var detail: some View {
@@ -123,11 +153,9 @@ struct ContentView: View {
     private var inspectorToggle: some View {
         Button { showInspector.toggle() } label: {
             Label(showInspector ? "Esconder o painel" : "Mostrar o painel", systemImage: "sidebar.right")
-                .foregroundStyle(showInspector ? Theme.link : .primary)
         }
         .labelStyle(.iconOnly)
-        .help(showInspector ? "Esconder o painel" : "Mostrar o painel")
-        .keyboardShortcut("0", modifiers: [.command, .option])
+        .help(showInspector ? "Esconder o painel (⌥⌘0)" : "Mostrar o painel (⌥⌘0)")
     }
 }
 
@@ -144,19 +172,23 @@ struct Sidebar: View {
         @Bindable var app = app
         return List(selection: Binding(get: { app.route }, set: { if let r = $0 { app.route = r } })) {
             NavigationLink(value: Route.welcome) {
-                Label {
-                    Text("Boas-vindas")
-                } icon: {
-                    Image(systemName: "house").foregroundStyle(Theme.link)
-                }
+                Label("Boas-vindas", systemImage: "house")
             }
             Section("Fundamentos") {
                 ForEach(Array(app.readings.enumerated()), id: \.element.id) { i, reading in
                     NavigationLink(value: Route.reading(reading.id)) {
                         Label {
-                            Text(reading.title)
+                            HStack(spacing: 6) {
+                                Text(reading.title).lineLimit(1)
+                                Spacer(minLength: 4)
+                                if app.progress.isRead(reading.id) {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(Theme.pass)
+                                        .accessibilityLabel("lido")
+                                }
+                            }
                         } icon: {
-                            Image(systemName: "\(i + 1).circle").foregroundStyle(Theme.secondary)
+                            Image(systemName: "\(i + 1).circle")
                         }
                     }
                 }
@@ -170,18 +202,10 @@ struct Sidebar: View {
             }
             Section("Laboratório") {
                 NavigationLink(value: Route.network) {
-                    Label {
-                        Text("Rede de bolso")
-                    } icon: {
-                        Image(systemName: "point.3.connected.trianglepath.dotted").foregroundStyle(Theme.link)
-                    }
+                    Label("Rede de bolso", systemImage: "point.3.connected.trianglepath.dotted")
                 }
                 NavigationLink(value: Route.sender) {
-                    Label {
-                        Text("Emissor e retransmissão")
-                    } icon: {
-                        Image(systemName: "chart.xyaxis.line").foregroundStyle(Theme.link)
-                    }
+                    Label("Emissor e retransmissão", systemImage: "chart.xyaxis.line")
                 }
                 NavigationLink(value: Route.challenges) {
                     Label {
@@ -189,18 +213,18 @@ struct Sidebar: View {
                             Text("Desafios")
                             Spacer()
                             Text("\(app.challenges.wonCount)/\(Challenge.all.count)")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(app.challenges.wonCount > 0 ? Theme.pass : Theme.tertiary)
                         }
                     } icon: {
-                        Image(systemName: "flag.checkered").foregroundStyle(Theme.link)
+                        Image(systemName: "flag.checkered")
                     }
                 }
             }
         }
         .listStyle(.sidebar)
-        .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
+        .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 340)
     }
 }
 
@@ -217,13 +241,13 @@ private struct CheckpointRow: View {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.pass)
                 } else if progress.total > 0 {
                     Text("\(progress.passed)/\(progress.total)")
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.subheadline.monospacedDigit())
                         .foregroundStyle(Theme.tertiary)
                 }
             }
         } icon: {
             Text("\(checkpoint.number)")
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(.subheadline.weight(.semibold).monospaced())
                 .foregroundStyle(progress.solved ? Theme.pass : Theme.secondary)
         }
         .help(checkpoint.concept)
@@ -243,9 +267,11 @@ private struct ProgressFooter: View {
                 Spacer()
                 Text("\(solved) de \(total) peças").monospacedDigit()
             }
-            .font(.system(size: 11, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(Theme.secondary)
             ProgressView(value: Double(solved), total: Double(max(total, 1)))
+                .accessibilityLabel("Progresso")
+                .accessibilityValue("\(solved) de \(total) peças")
                 .tint(Theme.pass)
         }
         .padding(.horizontal, 18)
@@ -263,16 +289,19 @@ private struct NetworkHeader: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 28, height: 28)
-                .background(Color(hex: 0x17907E).gradient, in: RoundedRectangle(cornerRadius: 7))
+                .background(Theme.brand.gradient, in: RoundedRectangle(cornerRadius: 7))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("rede-de-bolso").font(.system(size: 13, weight: .semibold, design: .monospaced))
-                Text("4 nós · 3 enlaces · \(lab.scenario.title.lowercased())")
-                    .font(.system(size: 11))
+                Text("Cenário: \(lab.scenario.title)")
+                    .font(.subheadline)
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
         }
+        .help("4 nós e 3 enlaces: ana e bia na LAN, o roteador r1, web e o provedor")
+        .accessibilityElement(children: .combine)
         .padding(.horizontal, 18)
         .padding(.vertical, 6)
     }

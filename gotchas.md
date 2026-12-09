@@ -46,6 +46,25 @@ Quatro rótulos com `fixedSize()` numa `HStack` passaram da largura da coluna, e
 Emissor ficou mais larga que a janela, com o título cortado à esquerda. Legenda com mais de
 dois itens vai numa `Grid` de duas colunas.
 
+### `toolbarBackgroundVisibility(.hidden)` desliga o efeito de borda da rolagem
+No macOS 26 o "fundo" da barra de ferramentas é o próprio efeito de borda. Escondido, o texto
+de qualquer tela que rola passa por baixo do caminho na barra, sem desfoque nenhum. O painel
+da direita continua de altura total e translúcido sem esse modificador: basta o `.inspector`
+no `NavigationSplitView`. Nas telas de leitura, `.scrollEdgeEffectStyle(.hard, for: .top)`.
+
+### `WindowGroup` sem `id` abre o app sem janela depois de uma atualização
+Sem `id`, o identificador que o macOS guarda para restaurar a janela vem do tipo da view, com
+todos os modificadores da cena. Um modificador novo muda o tipo; no lançamento seguinte o macOS
+"restaura" uma janela com o nome velho, o SwiftUI não a reconhece, e nenhuma janela abre (o
+registro mostra `has no restoredWindow, skipping ordering`). Regra: `WindowGroup(..., id:)`
+sempre. O estado velho só some num Encerrar normal (⌘Q), não com `pkill`.
+
+### Cores
+Toda cor de texto sai do `Theme`, com versão clara, escura e de alto contraste
+(`NSColor.adaptive`). Os pares foram medidos contra os fundos reais da janela (#2E2E2E) e dos
+cartões (#3C3C3C) no escuro, e contra o branco no claro: 4,5:1 no mínimo. `Theme.tertiary` não
+passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
+
 ## Motor da rede
 
 - **Um mapa de "quem ouve na porta" guarda uma lista, não um fluxo.** Com `listeners.set(port,

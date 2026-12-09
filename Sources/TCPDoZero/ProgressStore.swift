@@ -31,6 +31,8 @@ struct SavedState: Codable {
     var myPieces = false
     /// Os desafios vencidos com ao menos uma peça do aluno.
     var challenges: Set<String> = []
+    /// Os capítulos dos Fundamentos lidos até o fim.
+    var readings: Set<String> = []
 
     init() {}
 
@@ -42,6 +44,7 @@ struct SavedState: Codable {
         lastRoute = try c.decodeIfPresent(String.self, forKey: .lastRoute)
         myPieces = try c.decodeIfPresent(Bool.self, forKey: .myPieces) ?? false
         challenges = try c.decodeIfPresent(Set<String>.self, forKey: .challenges) ?? []
+        readings = try c.decodeIfPresent(Set<String>.self, forKey: .readings) ?? []
     }
 }
 
@@ -99,6 +102,13 @@ final class ProgressStore {
         let before = state.challenges
         if won { state.challenges.insert(id) } else { state.challenges.remove(id) }
         if state.challenges != before { scheduleSave() }
+    }
+
+    func isRead(_ reading: String) -> Bool { state.readings.contains(reading) }
+
+    func markRead(_ reading: String) {
+        guard state.readings.insert(reading).inserted else { return }
+        scheduleSave()
     }
 
     private func scheduleSave() {

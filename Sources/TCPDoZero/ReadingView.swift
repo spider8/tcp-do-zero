@@ -1,33 +1,88 @@
 import SwiftUI
 import TCPCore
 
-/// Um capítulo dos Fundamentos, para ler antes (ou no meio) dos checkpoints.
+/// Um capítulo dos Fundamentos, para ler antes (ou no meio) dos checkpoints. Corpo em serifada
+/// numa coluna de 640 pt, como nos capítulos do Language Model Builder.
 struct ReadingView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.textScale) private var scale
     let reading: Reading
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    LabelText("Fundamentos")
-                    Text(reading.title).font(.system(size: 30, weight: .bold))
-                    Text(reading.summary)
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        let index = app.readings.firstIndex(of: reading) ?? 0
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    header(index)
+                    Divider().padding(.vertical, 22 * scale)
+                    MarkdownText(text: reading.text, size: 17, design: .serif, leading: 0.45)
+                    footer(index)
                 }
-                MarkdownText(text: reading.text, size: 15)
+                .frame(maxWidth: 640 * scale, alignment: .leading)
+                .padding(.horizontal, 40)
+                .padding(.top, 28)
+                .padding(.bottom, 48)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 32)
-            .padding(.vertical, 24)
-            .frame(maxWidth: 720, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .scrollEdgeEffectStyle(.hard, for: .top)
+            .onChange(of: app.readingJump) { _, heading in
+                guard let heading else { return }
+                withAnimation(.smooth) { proxy.scrollTo(heading, anchor: .top) }
+                app.readingJump = nil
+            }
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
+    }
+
+    private func header(_ index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10 * scale) {
+            HStack(spacing: 8) {
+                LabelText("Capítulo \(index + 1) de \(app.readings.count)", color: Theme.link)
+                if app.progress.isRead(reading.id) {
+                    Pill(text: "Lido", color: Theme.pass, symbol: "checkmark")
+                }
+            }
+            Text(reading.title)
+                .font(.system(size: 32 * scale, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(reading.summary)
+                .font(.system(size: 19 * scale, design: .serif).italic())
+                .foregroundStyle(Theme.secondary)
+                .lineSpacing(5 * scale)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// O fim do capítulo: marca como lido e leva ao próximo.
+    private func footer(_ index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Divider().padding(.top, 32 * scale)
+            if index + 1 < app.readings.count {
+                let next = app.readings[index + 1]
+                Button { app.route = .reading(next.id) } label: {
+                    Label("Próximo capítulo: \(next.title)", systemImage: "arrow.right")
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+            } else if let first = app.book.checkpoints.first {
+                Text("Fim dos Fundamentos. Agora é escrever a pilha, começando pela fila de bytes.")
+                    .font(.system(size: 15 * scale, design: .serif))
+                    .foregroundStyle(Theme.secondary)
+                Button { app.route = .checkpoint(first.id) } label: {
+                    Label("Começar a pilha: \(first.title)", systemImage: "chevron.left.forwardslash.chevron.right")
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+            }
+        }
+        // O VStack não é preguiçoso: onAppear dispararia ao abrir. Lido é quem chegou ao fim.
+        .onScrollVisibilityChange(threshold: 0.6) { visible in
+            if visible { app.progress.markRead(reading.id) }
+        }
     }
 }
 
-/// O painel de um capítulo: os títulos dele e para onde seguir.
+/// O painel de um capítulo: os títulos dele, que levam até a seção, e os outros capítulos.
 struct ReadingInspector: View {
     @Environment(AppModel.self) private var app
     let reading: Reading
@@ -36,49 +91,56 @@ struct ReadingInspector: View {
         let headings = MarkdownText.blocks(reading.text).compactMap { block -> String? in
             if case .heading(let text) = block { text } else { nil }
         }
-        let index = app.readings.firstIndex(of: reading) ?? 0
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 8) {
-                    LabelText("Neste capítulo")
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 2) {
+                    LabelText("Neste capítulo").padding(.bottom, 6)
                     ForEach(headings, id: \.self) { heading in
-                        Text(heading).font(.system(size: 13)).foregroundStyle(Theme.prose)
+                        row(heading, selected: false) { app.readingJump = heading }
                     }
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    LabelText("Fundamentos")
+                VStack(alignment: .leading, spacing: 2) {
+                    LabelText("Fundamentos").padding(.bottom, 6)
                     ForEach(Array(app.readings.enumerated()), id: \.element.id) { i, other in
-                        Button { app.route = .reading(other.id) } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("\(i + 1)").font(.system(size: 12, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(other == reading ? Theme.link : Theme.tertiary)
-                                Text(other.title)
-                                    .font(.system(size: 13, weight: other == reading ? .semibold : .regular))
-                                    .foregroundStyle(other == reading ? Theme.text : Theme.prose)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
+                        row(other.title, number: i + 1, read: app.progress.isRead(other.id), selected: other == reading) {
+                            app.route = .reading(other.id)
                         }
-                        .buttonStyle(.plain)
                     }
-                }
-                if index + 1 < app.readings.count {
-                    let next = app.readings[index + 1]
-                    Button { app.route = .reading(next.id) } label: {
-                        Label("Próximo: \(next.title)", systemImage: "arrow.right")
-                    }
-                    .buttonStyle(.glass)
-                } else if let first = app.book.checkpoints.first {
-                    Button { app.route = .checkpoint(first.id) } label: {
-                        Label("Começar a pilha: \(first.title)", systemImage: "chevron.left.forwardslash.chevron.right")
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(Theme.accent)
                 }
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+    }
+
+    private func row(_ title: String, number: Int? = nil, read: Bool = false, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let number {
+                    Text("\(number)")
+                        .font(.callout.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(selected ? Theme.link : Theme.secondary)
+                }
+                Text(title)
+                    .font(.body.weight(selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Theme.text : Theme.prose)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                if read {
+                    Image(systemName: "checkmark")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Theme.pass)
+                        .accessibilityLabel("lido")
+                }
+            }
+            .padding(.vertical, 4)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(selected ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
