@@ -55,12 +55,7 @@ struct LineReveal: Equatable {
 struct CodeEditor: NSViewRepresentable {
     @Binding var text: String
     var marks: [LineMark] = []
-    /// Linha a destacar, por exemplo a do passo escolhido no teste.
-    var focusLine: Int?
-    var editable = true
     var revealLine: LineReveal?
-    /// Margem com números de linha; editores pequenos dentro do texto podem dispensar.
-    var lineNumbers = true
     var fontSize: CGFloat = 13
     var onRun: (() -> Void)?
 
@@ -109,14 +104,12 @@ struct CodeEditor: NSViewRepresentable {
         scroll.documentView = editor
 
         context.coordinator.textView = editor
-        if lineNumbers {
-            let ruler = LineNumberRuler(textView: editor)
-            ruler.clipsToBounds = true
-            scroll.verticalRulerView = ruler
-            scroll.hasVerticalRuler = true
-            scroll.rulersVisible = true
-            context.coordinator.ruler = ruler
-        }
+        let ruler = LineNumberRuler(textView: editor)
+        ruler.clipsToBounds = true
+        scroll.verticalRulerView = ruler
+        scroll.hasVerticalRuler = true
+        scroll.rulersVisible = true
+        context.coordinator.ruler = ruler
         editor.string = text
         context.coordinator.rehighlight()
         return scroll
@@ -126,7 +119,6 @@ struct CodeEditor: NSViewRepresentable {
         let c = context.coordinator
         c.parent = self
         guard let tv = c.textView else { return }
-        tv.isEditable = editable
         if tv.string != text {
             let selection = tv.selectedRanges
             tv.string = text
@@ -137,9 +129,8 @@ struct CodeEditor: NSViewRepresentable {
                 return NSValue(range: NSRange(location: min(range.location, length), length: 0))
             }
         }
-        if c.appliedMarks != marks || c.appliedFocus != focusLine {
+        if c.appliedMarks != marks {
             c.appliedMarks = marks
-            c.appliedFocus = focusLine
             c.paintLines()
         }
         if let request = revealLine, c.revealed != request {
@@ -154,7 +145,6 @@ struct CodeEditor: NSViewRepresentable {
         weak var textView: EditorTextView?
         weak var ruler: LineNumberRuler?
         var appliedMarks: [LineMark] = []
-        var appliedFocus: Int?
         var revealed: LineReveal?
 
         init(_ parent: CodeEditor) { self.parent = parent }
@@ -192,11 +182,7 @@ struct CodeEditor: NSViewRepresentable {
                     lm.addTemporaryAttribute(.backgroundColor, value: NSColor(Theme.fail).withAlphaComponent(0.16), forCharacterRange: r)
                 }
             }
-            if let line = parent.focusLine, let r = ns.rangeOfLine(line) {
-                lm.addTemporaryAttribute(.backgroundColor, value: NSColor(Theme.link).withAlphaComponent(0.18), forCharacterRange: r)
-            }
             ruler?.marks = Dictionary(parent.marks.map { ($0.line, $0.message) }, uniquingKeysWith: { a, _ in a })
-            ruler?.focusLine = parent.focusLine
             ruler?.needsDisplay = true
         }
 
@@ -355,7 +341,6 @@ final class PassthroughScrollView: NSScrollView {
 final class LineNumberRuler: NSRulerView {
     weak var textView: NSTextView?
     var marks: [Int: String] = [:]
-    var focusLine: Int?
 
     init(textView: NSTextView) {
         self.textView = textView
@@ -391,10 +376,7 @@ final class LineNumberRuler: NSRulerView {
         let y0 = convert(NSPoint.zero, from: tv).y + tv.textContainerInset.height
 
         func draw(_ n: Int, at rectY: CGFloat, height: CGFloat) {
-            let color: NSColor
-            if marks[n] != nil { color = NSColor(Theme.fail) }
-            else if n == focusLine { color = NSColor(Theme.link) }
-            else { color = NSColor(Theme.tertiary) }
+            let color = marks[n] != nil ? NSColor(Theme.fail) : NSColor(Theme.tertiary)
             let label = NSAttributedString(string: "\(n)", attributes: [.font: font, .foregroundColor: color])
             let size = label.size()
             label.draw(at: NSPoint(x: ruleThickness - size.width - 8, y: y0 + rectY + (height - size.height) / 2))

@@ -37,8 +37,6 @@ enum Theme {
     static let warn = Color(hex: 0xF2B15C)
 
     static let screenTitle = Font.system(size: 22, weight: .bold)
-    static let serif = Font.system(size: 15, design: .serif)
-    static let mono = Font.system(size: 12, design: .monospaced)
 
     /// Rótulo em caixa alta e monoespaçado ("CAMADAS", "EMISSOR").
     static func label(_ size: CGFloat = 10) -> Font {
