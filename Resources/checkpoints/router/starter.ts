@@ -1,4 +1,9 @@
 // O roteador: escolhe, para cada datagrama, a rota de prefixo mais longo e a interface de saída.
+//
+// Já existem na pilha, prontos para usar:
+//   ipToNumber(ip: string): number   '10.0.0.2' vira 167772162, o endereço como número de 32 bits
+//   interface IPv4Datagram { src: string; dst: string; ttl: number; payload: TCPSegment }
+//   NetworkInterface, a do checkpoint 5: sendDatagram(dgram, nextHop) e datagramsReceived()
 
 class Router {
   constructor(private readonly interfaces: NetworkInterface[]) {}

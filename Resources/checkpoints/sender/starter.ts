@@ -1,4 +1,12 @@
-// O lado que envia: lê o input, corta em mensagens dentro da janela e retransmite o que se perder.
+// O lado que envia: lê o input, corta em segmentos dentro da janela e retransmite o que se perder.
+//
+// Já existem na pilha, prontos para usar:
+//   interface TCPSenderMessage { seqno: Wrap32; SYN: boolean; payload: string; FIN: boolean; RST: boolean }
+//   interface TCPReceiverMessage { ackno: Wrap32 | null; windowSize: number; RST: boolean }
+//   wrap(n, zeroPoint) e unwrap(w, zeroPoint, checkpoint)   os do checkpoint 2
+//   sequenceLength(m: TCPSenderMessage): number            SYN + bytes do payload + FIN
+//   const MAX_PAYLOAD_SIZE = 1000                          bytes de dados por segmento, no máximo
+//   ByteStream                                             o do checkpoint 0
 
 class TCPSender {
   constructor(private readonly input: ByteStream, private readonly isn: Wrap32, private readonly initialRTO: number) {}

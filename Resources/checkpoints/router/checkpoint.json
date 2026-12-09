@@ -5,9 +5,9 @@
   "pieces": ["Router"],
   "summary": "Um roteador liga várias redes, uma em cada interface, e decide por qual delas sai cada datagrama que chega. Escreva o `Router`: ele recebe no construtor a lista de interfaces (cada uma é uma `NetworkInterface` pronta) e guarda uma tabela de rotas.\n\n`addRoute(prefix, prefixLength, nextHop, interfaceNum)` cadastra uma rota: os destinos cujos primeiros `prefixLength` bits são iguais aos de `prefix` saem pela interface de índice `interfaceNum`. `nextHop` é o IP do próximo roteador, ou `null` quando a rede está ligada direto naquela interface: nesse caso o próximo salto é o próprio destino do datagrama. `prefixLength` vai de 0 (a rota padrão, que casa com qualquer destino) a 32 (um endereço só).\n\n`route()` esvazia a fila `datagramsReceived()` de **todas** as interfaces e encaminha cada datagrama pela rota que casa com o destino e tem o **prefixo mais longo**, qualquer que seja a ordem de cadastro. Sem rota que case, o datagrama é descartado.\n\nAntes de encaminhar, o roteador diminui o `ttl` em 1. Um datagrama que chega com `ttl` 1 ou 0 morreria aqui: é descartado, nunca enviado com `ttl` 0. Para enviar, chame `sendDatagram(dgram, proximoSalto)` da interface escolhida; o ARP fica com ela.",
   "hints": [
+    "Percorra todas as rotas e guarde a que casa com o maior `prefixLength`. A primeira que casa nem sempre é a certa.",
     "Compare números, não strings: `ipToNumber` dá o endereço como um número de 32 bits, e só os `prefixLength` bits mais altos importam.",
-    "`(a ^ b) >>> (32 - len)` é 0 quando os `len` bits mais altos de `a` e `b` são iguais. Mas em JavaScript `>>> 32` desloca 0 bits, e não 32: trate a rota /0 à parte.",
-    "Percorra todas as rotas e guarde a que casa com o maior `prefixLength`. A primeira que casa nem sempre é a certa."
+    "`(a ^ b) >>> (32 - len)` é 0 quando os `len` bits mais altos de `a` e `b` são iguais. Mas em JavaScript `>>> 32` desloca 0 bits, e não 32: trate a rota /0 à parte."
   ],
   "reading": {
     "title": "O prefixo mais longo ganha",

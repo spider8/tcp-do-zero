@@ -17,7 +17,7 @@ web → ana   ACK+FIN          seq 1    ack 26
 ana → web   ACK              seq 26   ack 2
 ```
 
-O SYN ocupa um número de sequência, o 0, mesmo sem dados. Assim ele é reconhecido como qualquer byte: o `ack 1` de web quer dizer "recebi o seu 0, espero o 1". Se o SYN se perdesse, ana não veria esse ack e mandaria de novo.
+O SYN ocupa um número de sequência, o 0, mesmo sem dados. Assim ele é reconhecido como qualquer byte: o `ack 1` de web quer dizer “recebi o seu 0, espero o 1”. Se o SYN se perdesse, ana não veria esse ack e mandaria de novo.
 
 O handshake costuma ser descrito com um terceiro segmento só de ack. Aqui ele vem junto com dados: o programa de ana escreveu os 24 bytes e fechou antes do handshake terminar, então o terceiro segmento leva o ack do SYN de web, os 24 bytes e o FIN, tudo de uma vez.
 
@@ -51,7 +51,7 @@ Dentro da pilha, é muito mais fácil trabalhar com o número **absoluto**: come
 
 ## O fim: FIN
 
-O **FIN** fecha um sentido só. Quando ana manda o FIN, ela diz "não mando mais nada", mas continua recebendo o que web tiver para mandar. Como o SYN, o FIN ocupa um número de sequência para poder ser reconhecido e retransmitido.
+O **FIN** fecha um sentido só. Quando ana manda o FIN, ela diz “não mando mais nada”, mas continua recebendo o que web tiver para mandar. Como o SYN, o FIN ocupa um número de sequência para poder ser reconhecido e retransmitido.
 
 A conexão termina quando os dois lados mandaram FIN e os dois FINs foram reconhecidos. No Handshake, web lê os 24 bytes, vê que o fluxo de entrada terminou, fecha o seu lado e manda o próprio FIN. O `ack 2` de ana fecha a conta. No caminho, o app mostra os estados: FIN_WAIT para quem fechou primeiro, CLOSE_WAIT para quem ainda não fechou, LAST_ACK quando falta o último ack, e CLOSED. A rede de bolso simplifica o fim: não há TIME_WAIT.
 

@@ -1,4 +1,10 @@
 // A interface de rede: liga o IP ao Ethernet, descobrindo endereços MAC com o ARP.
+//
+// Já existem na pilha, prontos para usar (MAC e IP são strings: '02:00:00:00:00:02', '10.0.0.2'):
+//   interface EthernetFrame { src: string; dst: string; type: 'ipv4' | 'arp'; payload: IPv4Datagram | ARPMessage }
+//   interface ARPMessage { op: 'request' | 'reply'; senderMac: string; senderIp: string; targetMac: string; targetIp: string }
+//   interface IPv4Datagram { src: string; dst: string; ttl: number; payload: TCPSegment }
+//   const BROADCAST = 'ff:ff:ff:ff:ff:ff'
 
 const ARP_ENTRY_TTL = 30_000;
 const ARP_REQUEST_TTL = 5_000;
