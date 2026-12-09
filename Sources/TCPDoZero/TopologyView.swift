@@ -25,9 +25,7 @@ struct TopologyView: View {
             }
             .animation(.easeInOut(duration: 0.45), value: lab.step)
         }
-        .background(StageBackground())
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Stage.border))
+        .stage()
     }
 
     /// O que aparece embaixo do endereço: o estado da conexão do nó, ou o papel dele.
@@ -126,24 +124,6 @@ struct StageLayout {
         return points.first ?? .zero
     }
 
-}
-
-struct StageBackground: View {
-    var body: some View {
-        Canvas { ctx, size in
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Stage.background))
-            var grid = Path()
-            for x in stride(from: 0, through: size.width, by: 24) {
-                grid.move(to: CGPoint(x: x, y: 0))
-                grid.addLine(to: CGPoint(x: x, y: size.height))
-            }
-            for y in stride(from: 0, through: size.height, by: 24) {
-                grid.move(to: CGPoint(x: 0, y: y))
-                grid.addLine(to: CGPoint(x: size.width, y: y))
-            }
-            ctx.stroke(grid, with: .color(Stage.grid), lineWidth: 1)
-        }
-    }
 }
 
 private struct Wires: View {

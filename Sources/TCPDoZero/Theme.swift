@@ -78,6 +78,8 @@ enum Theme {
     static let pass = Color.adaptive(dark: 0x5BC98A, light: 0x1A7A43, darkHC: 0x7DDCA4, lightHC: 0x0F5C30)
     static let fail = Color.adaptive(dark: 0xFF847D, light: 0xC4302B, darkHC: 0xFFA19B, lightHC: 0x9E1F1A)
     static let warn = Color.adaptive(dark: 0xF2B15C, light: 0x9A5800, darkHC: 0xFFC97F, lightHC: 0x7A4500)
+    /// Trilho opaco de barras e medidores, por baixo da parte preenchida.
+    static let track = Color.adaptive(dark: 0x232325, light: 0xE3E3E8, darkHC: 0x101012, lightHC: 0xC7C7CC)
 
     static let screenTitle = Font.title.bold()
     /// O menor corpo de texto do app: 10 pt é o mínimo do macOS.
@@ -179,6 +181,42 @@ struct ScreenHeader<Trailing: View>: View {
             }
             Spacer(minLength: 0)
             trailing
+        }
+    }
+}
+
+extension View {
+    /// Cartão do conteúdo: véu e fio de borda, sem vidro (o vidro fica para a camada de controles).
+    func card(radius: CGFloat = Theme.cardRadius, fill: Color = Theme.fill) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(fill, in: shape).overlay(shape.strokeBorder(Theme.hairline))
+    }
+
+    /// O palco azul-noite da rede. Fica escuro nas duas aparências, e o que está dentro dele
+    /// resolve as cores do tema como no modo escuro.
+    func stage(radius: CGFloat = 18) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return environment(\.colorScheme, .dark)
+            .background { StageBackground() }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Stage.border))
+    }
+}
+
+struct StageBackground: View {
+    var body: some View {
+        Canvas { ctx, size in
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Stage.background))
+            var grid = Path()
+            for x in stride(from: 0, through: size.width, by: 24) {
+                grid.move(to: CGPoint(x: x, y: 0))
+                grid.addLine(to: CGPoint(x: x, y: size.height))
+            }
+            for y in stride(from: 0, through: size.height, by: 24) {
+                grid.move(to: CGPoint(x: 0, y: y))
+                grid.addLine(to: CGPoint(x: size.width, y: y))
+            }
+            ctx.stroke(grid, with: .color(Stage.grid), lineWidth: 1)
         }
     }
 }
