@@ -6,6 +6,7 @@ import TCPCore
 struct CheckpointInspector: View {
     let session: CheckpointSession
     @AppStorage("checkpointPanel") private var panel = Panel.reading
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Panel: String {
         case reading, contract
@@ -44,7 +45,7 @@ struct CheckpointInspector: View {
             .scrollEdgeEffectStyle(.soft, for: .top)
             .onChange(of: session.progress.hintsShown) { _, shown in
                 guard shown > 0 else { return }
-                withAnimation(.smooth) { proxy.scrollTo("hint-\(shown - 1)", anchor: .bottom) }
+                withAnimation(motion) { proxy.scrollTo(hintID(shown - 1), anchor: .bottom) }
             }
         }
     }
@@ -60,7 +61,7 @@ struct CheckpointInspector: View {
                 FlowChips(items: checkpoint.pieces)
                 Text("O resto da pilha nos testes é a referência: só as suas peças entram no lugar.")
                     .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.tertiary)
+                    .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -73,29 +74,29 @@ struct CheckpointInspector: View {
             LabelText("Dicas")
             ForEach(0..<shown, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("DICA \(i + 1)").font(Theme.label()).tracking(1).foregroundStyle(Theme.warn)
+                    LabelText("Dica \(i + 1)", color: Theme.warn)
                     MarkdownText(text: hints[i], size: 13)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.warn.opacity(0.07), in: RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
-                .id("hint-\(i)")
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .card(radius: Theme.innerRadius, fill: Theme.warn.opacity(0.08))
+                .id(hintID(i))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
             HStack(spacing: 10) {
                 if shown < hints.count {
-                    Button { withAnimation(.smooth) { session.showNextHint() } } label: {
+                    Button { withAnimation(motion) { session.showNextHint() } } label: {
                         Label(shown == 0 ? "Mostrar uma dica" : "Mais uma dica", systemImage: "lightbulb")
                     }
                     .buttonStyle(.glass)
-                    Text("\(shown + 1) de \(hints.count)").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                    Text("\(shown + 1) de \(hints.count)").font(.system(size: 11)).foregroundStyle(Theme.secondary)
                 } else {
                     Button { session.requestSolution() } label: { Label("Ver a solução", systemImage: "eye") }
                         .buttonStyle(.glass)
                 }
                 Spacer()
                 if shown > 0 {
-                    Button("Esconder") { withAnimation(.smooth) { session.hideHints() } }
+                    Button("Esconder as dicas") { withAnimation(motion) { session.hideHints() } }
                         .buttonStyle(.link)
                         .font(.system(size: 12))
                 }
@@ -103,6 +104,10 @@ struct CheckpointInspector: View {
             .controlSize(.small)
         }
     }
+
+    private var motion: Animation? { reduceMotion ? nil : .smooth }
+
+    private func hintID(_ index: Int) -> String { "hint-\(index)" }
 }
 
 private struct FlowChips: View {

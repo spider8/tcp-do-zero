@@ -28,8 +28,6 @@ final class CheckpointSession {
     private(set) var finishedOnce = false
     /// O código da última rodada, para as marcas do editor valerem só enquanto ele não muda.
     private(set) var testedCode: String?
-    /// Resolvido nesta rodada, para a comemoração.
-    private(set) var justSolved = false
 
     var selectedTest: Int? {
         didSet { if selectedTest != oldValue { selectedStep = selectedTest.flatMap(defaultStep) } }
@@ -61,8 +59,37 @@ final class CheckpointSession {
 
     var selectedResult: TestResult? { selectedTest.flatMap(result) }
 
+    /// O resultado da última rodada numa frase, para o painel e para o VoiceOver.
+    var resultText: String? {
+        guard finishedOnce, !running else { return nil }
+        if compileError != nil { return "O arquivo não compila." }
+        if failure != nil { return "Os testes não rodaram." }
+        if allPassed { return "Todos os \(total) testes passaram." }
+        return "\(passedCount) de \(total) testes passaram."
+    }
+
+    // MARK: Ações da barra e do menu Checkpoint
+
     var nextCheckpoint: Checkpoint? { app.book.next(after: checkpoint.id) }
     var previousCheckpoint: Checkpoint? { app.book.previous(before: checkpoint.id) }
+
+    func showNextCheckpoint() { nextCheckpoint.map(show) }
+    func showPreviousCheckpoint() { previousCheckpoint.map(show) }
+
+    private func show(_ other: Checkpoint) { app.route = .checkpoint(other.id) }
+
+    /// Abre a Rede de bolso já com as peças do aluno no lugar das de referência.
+    func openInNetwork() {
+        app.lab.myPieces = true
+        app.route = .network
+    }
+
+    var canReset: Bool { code != checkpoint.starter }
+    var confirmingReset = false
+
+    func requestReset() {
+        if canReset { confirmingReset = true }
+    }
 
     // MARK: Dicas e solução
 
@@ -87,8 +114,6 @@ final class CheckpointSession {
         app.progress.update(checkpoint.id) { $0.sawSolution = true }
         showingSolution = true
     }
-
-    func dismissSolvedBanner() { justSolved = false }
 
     func resetToStarter() { replaceCode(checkpoint.starter) }
     func loadSolution() { replaceCode(checkpoint.solution) }
@@ -117,7 +142,6 @@ final class CheckpointSession {
         if running, code == testedCode { return }
         runTask?.cancel()
         running = true
-        justSolved = false
         testedCode = code
         let runner = app.runner
         let checkpoint = self.checkpoint
@@ -145,23 +169,22 @@ final class CheckpointSession {
             failure = message
         }
 
-        // Abre o primeiro teste que falhou; se o escolhido continua falhando, fica nele.
+        // Abre o primeiro teste que falhou; se o escolhido continua falhando, fica nele. Sem
+        // falha e sem escolha, abre o primeiro, para o painel não parecer que nada rodou.
         let firstFailure = results.firstIndex { !$0.passed }
         if let selectedTest, let run = result(selectedTest), !run.passed {
             selectedStep = defaultStep(selectedTest)
         } else {
-            selectedTest = firstFailure ?? selectedTest
+            selectedTest = firstFailure ?? selectedTest ?? results.indices.first
             selectedStep = selectedTest.flatMap(defaultStep)
         }
 
         let solved = allPassed
-        let was = progress.solved
         app.progress.update(checkpoint.id) {
             $0.solved = $0.solved || solved
             $0.passed = passedCount
             $0.total = total
         }
-        justSolved = solved && !was
     }
 
     /// O passo que a tela mostra ao abrir um teste: o que falhou, ou o último.
