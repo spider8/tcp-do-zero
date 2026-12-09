@@ -102,7 +102,7 @@ struct TapeView: View {
         }
     }
 
-    // Os testes nunca leem da saída, então o primeiro índice que não cabe é a capacidade.
+    // `capacity` já vem somada ao que a aplicação leu: é o primeiro índice que não cabe.
     private func referenceCells(_ ref: TapeSnapshot) -> [TapeCell] {
         let written = Array(ref.written)
         let pending = Set(ref.cells ?? [])

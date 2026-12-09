@@ -54,6 +54,7 @@ public struct TapeSnapshot: Hashable, Sendable, Decodable {
     public let written: String
     public let pending: Int
     public let closed: Bool
+    /// O primeiro índice que ainda não cabe: o que já foi lido mais a capacidade.
     public let capacity: Int
     /// Os índices guardados à espera. Só a referência deixa ver; a peça do aluno manda nil.
     public let cells: [Int]?
