@@ -95,5 +95,46 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
   `./build.sh run -route sender` (ou `checkpoint:<id>`, `reading:<id>`, `challenges`).
 - Para conferir uma aparência sem mexer nos Ajustes do Sistema, some `-appearance light`
   (ou `dark`, `light-hc`, `dark-hc`) aos argumentos. `-AppleInterfaceStyle` não funciona.
-- O progresso fica em `~/Library/Application Support/TCPdoZero/progresso.json`. Testar o app
-  cria esse arquivo: apague depois, para não deixar estado que o aluno não criou.
+- O progresso fica em `~/Library/Application Support/TCPdoZero/progresso.json`, e é de quem usa
+  o app: não apague nem escreva nele para testar. `-test starter|solution|<arquivo.ts>` roda os
+  testes do checkpoint aberto (ou os desafios, ou "Minhas peças" na rede) com o progresso num
+  arquivo temporário. É o jeito de ver o painel de testes, a fita e os desafios vencidos sem
+  clicar em nada.
+- `-window LxA` abre a janela num tamanho, nunca abaixo do mínimo dela. Redimensionar por
+  AppleScript pede permissão de acessibilidade, e `-"NSWindow Frame …"` não é lido. O tamanho
+  é aplicado em `NSWindow.didUpdateNotification`: com `open -g` (app em segundo plano) a janela
+  nunca vira a principal e `didBecomeMain` não chega.
+- Uma captura feita enquanto o JavaScriptCore ainda roda (`-test` com espera curta) pode sair
+  sem os ícones da barra lateral. Espere uns segundos a mais antes de fotografar.
+
+## Janela mínima
+
+- **Um `.frame(minWidth:minHeight:)` menor que o mínimo real do conteúdo não encolhe nada: o
+  conteúdo fica do tamanho que precisa, centrado, e a janela corta os dois lados.** Era assim
+  que o título da Rede de bolso ia para baixo da barra de ferramentas. Para descobrir o mínimo
+  real, tire o `frame` e abra com `-window 100x100`: a janela para no mínimo que o SwiftUI
+  calculou. A largura mínima hoje sai das três colunas (270 + 560 + 330).
+- **`ViewThatFits` numa tela que não rola mede a altura mínima com uma variante e desenha
+  outra.** O mesmo vale para `layoutPriority` com `frame(minHeight:idealHeight:)`: o vizinho
+  é subestimado e a tela estoura. Nas telas fixas (Rede, Emissor) a altura do palco é uma
+  conta sobre a altura da janela, lida num `GeometryReader` na raiz. Dentro de um `ScrollView`
+  o `ViewThatFits` é seguro.
+- **Para escolher entre duas arrumações pela largura, meça com `onGeometryChange` e compare com
+  um número.** `ViewThatFits` decide pelo tamanho ideal, e um subtítulo longo ou outro
+  `ViewThatFits` aninhado fazem o ideal passar de qualquer janela (cabeçalho das telas, mapa das
+  Boas-vindas).
+- **Um desenho com posições fixas não encolhe: abaixo da largura de projeto ele é reduzido
+  inteiro** (`ShrinkToFit`), em vez de deixar os cartões saírem do palco.
+- **Rodapé da barra lateral em `safeAreaInset` deixa a última linha da lista aparecer por baixo
+  dele quando a janela é baixa.** Lista e rodapé num `VStack`, com um fio entre os dois.
+- **`backgroundProminence` não chegava às linhas de um `List` com seleção, e no claro as cores
+  das etiquetas ficavam ilegíveis sobre o azul do sistema.** A lista de eventos desenha a
+  própria seleção com um véu (`Theme.selection`) em `listRowBackground`. Na barra lateral, os
+  contadores usam `.secondary`, que o sistema clareia na linha selecionada.
+
+## Verificando os exercícios
+
+- **Solução que passa não prova que o teste presta.** `WrongAnswerTests` troca um trecho da
+  solução por um erro plausível e exige que algum teste falhe. Ao mudar a solução, o teste
+  avisa que o trecho sumiu; ao criar um teste novo no app, acrescente a resposta errada que ele
+  pega.

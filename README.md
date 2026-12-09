@@ -20,7 +20,7 @@ e a vê rodando numa rede simulada: ARP, roteador, perdas, janela e retransmiss�
 
 ## O que tem dentro
 
-- **6 checkpoints** com 88 testes. Cada um é uma peça da pilha: a fila de bytes, o reassembler, o receptor, o emissor, a interface de rede com ARP e o roteador. Você as escreve em TypeScript no próprio app.
+- **6 checkpoints** com 91 testes. Cada um é uma peça da pilha: a fila de bytes, o reassembler, o receptor, o emissor, a interface de rede com ARP e o roteador. Você as escreve em TypeScript no próprio app.
 - **A rede de bolso:** dois computadores na mesma LAN (ana e bia), um roteador (r1), um servidor (web) e um provedor sem resposta. O motor roda tudo num relógio virtual, quadro a quadro.
 - **Minhas peças:** um seletor troca as peças de referência pelas suas. A rede roda com o seu código, e se ele quebrar, o app aponta a peça e a linha.
 - **Emissor e retransmissão:** a conexão vista por quem manda os dados, com diagrama de sequência, gráfico tempo × sequência no estilo do tcptrace e a janela do emissor.
@@ -97,7 +97,9 @@ git clone https://github.com/spider8/tcp-do-zero.git
 cd tcp-do-zero && ./build.sh run
 ```
 
-O `build.sh` compila em release, compila o ícone e monta `build/TCP do zero.app`. Com `run`, ele também abre o app. Dá para abrir direto numa tela, por exemplo `./build.sh run -route sender` ou `-route checkpoint:reassembler`.
+O `build.sh` compila em release, compila o ícone e monta `build/TCP do zero.app`. Com `run`, ele também abre o app. Dá para abrir direto numa tela, por exemplo `./build.sh run -route sender` ou `-route checkpoint:reassembler`. Os outros argumentos estão no cabeçalho do `build.sh`: `-appearance dark`, `-scenario perda -step 30`, `-window 1160x680 (largura e altura do conteúdo)` e `-test solution`, que roda os testes ou os desafios ao abrir sem gravar nada no progresso.
+
+A janela precisa de pelo menos 1160 × 732 pt (680 de conteúdo mais a barra de ferramentas) com a barra lateral e o painel abertos.
 
 O progresso (código de cada checkpoint, dicas abertas, desafios vencidos) fica em `~/Library/Application Support/TCPdoZero/progresso.json`.
 
@@ -107,9 +109,10 @@ O progresso (código de cada checkpoint, dicas abertas, desafios vencidos) fica 
 swift test
 ```
 
-Os 38 testes conferem que:
+Os 42 testes conferem que:
 
 - a solução de cada checkpoint passa em todos os testes e o código inicial não passa;
+- 34 respostas erradas plausíveis, de quatro a oito por checkpoint, falham em pelo menos um teste;
 - um laço infinito derruba só o teste em que está;
 - os quatro cenários e os quatro desafios rodam com as soluções entrando como arquivos do aluno;
 - a referência vence todos os desafios, e um emissor que nunca volta o RTO ao inicial perde o prazo.
