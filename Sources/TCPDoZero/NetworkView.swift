@@ -7,23 +7,28 @@ struct NetworkView: View {
     @Environment(NetworkLab.self) private var lab
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ScreenHeader(title: "Rede de bolso", subtitle: lab.scenario.summary) { LabControls() }
-            if lab.myPieces { PiecesNote() }
-            if let problem = lab.problem, !lab.loading {
-                ProblemBox(message: problem)
-            } else {
-                Narration()
-                TopologyView()
-                    .frame(height: 360)
-                    .overlay(alignment: .bottom) { PlayerBar().padding(.bottom, 12).environment(\.colorScheme, .dark) }
-                EventList()
+        // A tela não rola: o palco tem a altura medida a partir da janela. Deixar a pilha negociar
+        // (altura mínima e prioridade) não serviu, porque ela subestima o mínimo dos vizinhos e a
+        // tela passa do tamanho da janela, que então é centralizada e cortada em cima.
+        GeometryReader { geo in
+            VStack(alignment: .leading, spacing: 14) {
+                ScreenHeader(title: "Rede de bolso", subtitle: lab.scenario.summary, stacksBelow: 700) { LabControls() }
+                if lab.myPieces { PiecesNote() }
+                if let problem = lab.problem, !lab.loading {
+                    ProblemBox(message: problem)
+                } else {
+                    Narration()
+                    TopologyView()
+                        .frame(height: min(max(geo.size.height - 420, 200), 360))
+                        .overlay(alignment: .bottom) { PlayerBar().padding(.bottom, 12).environment(\.colorScheme, .dark) }
+                    EventList()
+                }
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
+            .frame(maxHeight: .infinity, alignment: .top)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
-        .padding(.bottom, 16)
-        .frame(maxHeight: .infinity, alignment: .top)
         .task(id: lab.scenario) { await lab.loadIfStale() }
     }
 }
@@ -32,27 +37,38 @@ struct NetworkView: View {
 struct LabControls: View {
     @Environment(NetworkLab.self) private var lab
 
+    @Environment(\.headerIsStacked) private var stacked
+
     var body: some View {
-        @Bindable var lab = lab
         VStack(alignment: .trailing, spacing: 8) {
-            Picker("Cenário", selection: Binding(get: { lab.scenario }, set: { lab.choose($0) })) {
-                ForEach(NetworkLab.Scenario.lessons) { Text($0.title).tag($0) }
-                if lab.scenario.challenge != nil {
-                    Text(lab.scenario.title).tag(lab.scenario)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Picker("Peças", selection: $lab.myPieces) {
-                Text("Referência").tag(false)
-                Text("Minhas peças").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            .help("Rodar a rede com as peças de referência ou com as que você escreveu")
+            scenarioPicker
+            piecesPicker
         }
+        .controlSize(stacked ? .small : .regular)
+    }
+
+    private var scenarioPicker: some View {
+        Picker("Cenário", selection: Binding(get: { lab.scenario }, set: { lab.choose($0) })) {
+            ForEach(NetworkLab.Scenario.lessons) { Text($0.title).tag($0) }
+            if lab.scenario.challenge != nil {
+                Text(lab.scenario.title).tag(lab.scenario)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private var piecesPicker: some View {
+        @Bindable var lab = lab
+        return Picker("Peças", selection: $lab.myPieces) {
+            Text("Referência").tag(false)
+            Text("Minhas peças").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .help("Rodar a rede com as peças de referência ou com as que você escreveu")
     }
 }
 
@@ -209,10 +225,20 @@ private struct EventList: View {
             .padding(.vertical, 10)
             Divider()
             ScrollViewReader { proxy in
-                List(selection: selection) {
+                // A linha do passo atual é marcada por um véu, e não pela seleção do sistema: sobre
+                // o azul de destaque as cores das etiquetas (SYN, ARP, dados) não se leem no claro.
+                List {
                     if let sim = lab.simulation {
                         ForEach(sim.events.indices, id: \.self) { i in
                             EventRow(event: sim.events[i], simulation: sim)
+                                .contentShape(Rectangle())
+                                .onTapGesture { lab.go(i) }
+                                .listRowBackground(
+                                    RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous)
+                                        .fill(i == lab.step ? Theme.selection : .clear)
+                                        .padding(.horizontal, 6)
+                                )
+                                .accessibilityAddTraits(i == lab.step ? [.isButton, .isSelected] : .isButton)
                         }
                     }
                 }
@@ -220,6 +246,10 @@ private struct EventList: View {
                 .scrollContentBackground(.hidden)
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 .disabled(lab.loading)
+                .onKeyPress(.upArrow) { lab.go(lab.step - 1); return .handled }
+                .onKeyPress(.downArrow) { lab.go(lab.step + 1); return .handled }
+                // Aberta num passo pela linha de comando, ou de volta de outra tela.
+                .task(id: lab.simulation == nil) { proxy.scrollTo(lab.step, anchor: .center) }
                 .onChange(of: lab.step) { _, step in
                     // Na reprodução o passo fica no meio; escolhido à mão, a lista só rola se ele
                     // estiver fora de vista.
@@ -234,20 +264,11 @@ private struct EventList: View {
         .card(fill: Theme.panelRaised.opacity(0.7))
     }
 
-    private var selection: Binding<Int?> {
-        Binding(
-            get: { lab.simulation == nil ? nil : lab.step },
-            set: { if let step = $0 { lab.go(step) } }
-        )
-    }
 }
 
 private struct EventRow: View {
     let event: NetEvent
     let simulation: Simulation
-    /// Na linha escolhida, com a lista em foco, o fundo é a cor de destaque: o texto fica no
-    /// branco do sistema em vez das cores do tema.
-    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         let text = simulation.text(for: event)
@@ -255,29 +276,26 @@ private struct EventRow: View {
         HStack(spacing: 12) {
             Text(Numbers.ms(event.t))
                 .font(.subheadline.monospaced())
-                .foregroundStyle(ink(Theme.secondary))
+                .foregroundStyle(Theme.secondary)
                 .frame(width: 72, alignment: .trailing)
             Text(text.route)
                 .font(.callout)
-                .foregroundStyle(ink(Theme.secondary))
+                .foregroundStyle(Theme.secondary)
                 .lineLimit(1)
                 .frame(width: 150, alignment: .leading)
             Text(tag.text)
                 .font(.caption.bold().monospaced())
-                .foregroundStyle(ink(tag.color))
+                .foregroundStyle(tag.color)
                 .lineLimit(1)
                 .frame(width: 84, alignment: .leading)
             Text(text.title)
                 .font(.callout)
-                .foregroundStyle(ink(event.ignored == true ? Theme.secondary : Theme.text))
+                .foregroundStyle(event.ignored == true ? Theme.secondary : Theme.text)
                 .lineLimit(1)
+                .help(text.title)
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private func ink(_ color: Color) -> AnyShapeStyle {
-        prominence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color)
     }
 }
 

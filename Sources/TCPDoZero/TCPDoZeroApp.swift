@@ -17,6 +17,18 @@ struct TCPDoZeroApp: App {
         if let key = UserDefaults.standard.string(forKey: "appearance"), let name = names[key] {
             NSApplication.shared.appearance = NSAppearance(named: name)
         }
+        // `-window 1100x680` abre a janela num tamanho, para conferir o mínimo sem arrastar a borda.
+        let size = (UserDefaults.standard.string(forKey: "window") ?? "").split(separator: "x").compactMap { Double($0) }
+        if size.count == 2 {
+            NotificationCenter.default.addObserver(forName: NSWindow.didBecomeMainNotification, object: nil, queue: .main) { note in
+                guard let window = note.object as? NSWindow else { return }
+                Task { @MainActor in
+                    // Nunca abaixo do mínimo que a janela aceita ao arrastar.
+                    let least = window.contentMinSize
+                    window.setContentSize(NSSize(width: max(size[0], least.width), height: max(size[1], least.height)))
+                }
+            }
+        }
     }
 
     var body: some Scene {
@@ -28,7 +40,9 @@ struct TCPDoZeroApp: App {
                 .environment(app)
                 .environment(app.lab)
                 .environment(\.textScale, textScale)
-                .frame(minWidth: 1100, minHeight: 680)
+                // Só a altura: a largura mínima sai das três colunas. Um mínimo declarado menor que
+                // o do conteúdo faz a janela inteira ser centralizada e cortada dos dois lados.
+                .frame(minHeight: 680)
         }
         .defaultSize(width: 1440, height: 900)
         .windowToolbarStyle(.unified(showsTitle: false))
@@ -175,9 +189,12 @@ struct Sidebar: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        list
-            .safeAreaInset(edge: .top, spacing: 4) { NetworkHeader() }
-            .safeAreaInset(edge: .bottom, spacing: 0) { ProgressFooter() }
+        // O rodapé fica abaixo da lista, e não num safeAreaInset: numa janela baixa a última
+        // linha da lista aparecia por baixo dele.
+        VStack(spacing: 0) {
+            list.safeAreaInset(edge: .top, spacing: 4) { NetworkHeader() }
+            ProgressFooter()
+        }
     }
 
     private var list: some View {

@@ -174,20 +174,65 @@ struct ActionBar<Content: View>: View {
 struct ScreenHeader<Trailing: View>: View {
     let title: String
     let subtitle: String
+    /// Abaixo desta largura o título e os controles não cabem lado a lado.
+    var stacksBelow: CGFloat = 0
     @ViewBuilder var trailing: Trailing
 
+    @State private var width = CGFloat.infinity
+
+    // A escolha sai da largura medida, e não de um ViewThatFits: numa tela que não rola ele mede a
+    // altura mínima com uma variante e desenha a outra, e a tela passa do tamanho da janela.
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(Theme.screenTitle).foregroundStyle(Theme.text)
-                Text(subtitle)
-                    .font(.body)
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(3)
-                    .help(subtitle)
+        let stacked = width < stacksBelow
+        Group {
+            if stacked {
+                VStack(alignment: .trailing, spacing: 8) {
+                    titles(lines: 2).frame(maxWidth: .infinity, alignment: .leading)
+                    trailing.environment(\.headerIsStacked, true)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    titles(lines: 3)
+                    Spacer(minLength: 0)
+                    trailing
+                }
             }
-            Spacer(minLength: 0)
-            trailing
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private func titles(lines: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(Theme.screenTitle).foregroundStyle(Theme.text).lineLimit(1)
+            Text(subtitle)
+                .font(.body)
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(lines)
+                .help(subtitle)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Os controles do cabeçalho estão embaixo do título, numa coluna estreita, e ficam pequenos
+    /// para a tela caber na altura mínima da janela.
+    @Entry var headerIsStacked = false
+}
+
+/// Um desenho com medidas fixas (o palco da rede, os gráficos do Emissor) numa coluna mais
+/// estreita que `minWidth`: é desenhado nessa largura e encolhido por inteiro, em vez de cortado.
+struct ShrinkToFit<Content: View>: View {
+    let minWidth: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        GeometryReader { geo in
+            let scale = min(1, geo.size.width / minWidth)
+            content
+                .frame(width: geo.size.width / scale, height: geo.size.height / scale)
+                .scaleEffect(scale, anchor: .topLeading)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
     }
 }

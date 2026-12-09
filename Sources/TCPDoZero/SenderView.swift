@@ -7,23 +7,31 @@ struct SenderView: View {
     @Environment(NetworkLab.self) private var lab
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ScreenHeader(title: "Emissor e retransmissão", subtitle: subtitle) { LabControls() }
-            if lab.myPieces { PiecesNote() }
-            if let problem = lab.problem {
-                ProblemBox(message: problem)
-            } else if let trace = lab.trace {
-                Narration()
-                stage(trace)
-                SenderState(trace: trace)
-            } else {
-                Narration()
+        // Como na Rede de bolso, a altura do palco sai da altura da janela; o que sobra embaixo
+        // rola, porque a fila do emissor cresce com os segmentos em voo.
+        GeometryReader { geo in
+            VStack(alignment: .leading, spacing: 14) {
+                ScreenHeader(title: "Emissor e retransmissão", subtitle: subtitle, stacksBelow: 700) { LabControls() }
+                if lab.myPieces { PiecesNote() }
+                if let problem = lab.problem {
+                    ProblemBox(message: problem)
+                } else if let trace = lab.trace {
+                    Narration()
+                    stage(trace)
+                        .frame(height: min(max(geo.size.height - 400, 225), 420))
+                        .stage()
+                        .overlay(alignment: .bottom) { PlayerBar().padding(.bottom, 12).environment(\.colorScheme, .dark) }
+                    ScrollView { SenderState(trace: trace) }
+                        .scrollBounceBehavior(.basedOnSize)
+                } else {
+                    Narration()
+                }
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 16)
+            .frame(maxHeight: .infinity, alignment: .top)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
-        .padding(.bottom, 16)
-        .frame(maxHeight: .infinity, alignment: .top)
         .task(id: lab.scenario) { await lab.loadIfStale() }
     }
 
@@ -41,22 +49,21 @@ struct SenderView: View {
                 Spacer()
                 LabelText("Tempo × sequência · estilo tcptrace", color: Stage.muted)
             }
-            HStack(alignment: .top, spacing: 24) {
-                SequenceDiagram(trace: trace, step: lab.step)
+            ShrinkToFit(minWidth: 640) {
+                HStack(alignment: .top, spacing: 24) {
+                    SequenceDiagram(trace: trace, step: lab.step)
+                        .frame(maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 8) {
+                        TimeSequenceChart(trace: trace, step: lab.step, clock: lab.clock)
+                        legend
+                    }
                     .frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 8) {
-                    TimeSequenceChart(trace: trace, step: lab.step, clock: lab.clock)
-                    legend
                 }
-                .frame(maxWidth: .infinity)
             }
             .padding(.bottom, 58)
         }
         .padding(.horizontal, 18)
         .padding(.top, 14)
-        .frame(height: 420)
-        .stage()
-        .overlay(alignment: .bottom) { PlayerBar().padding(.bottom, 12).environment(\.colorScheme, .dark) }
     }
 
     private var clientPicker: some View {
@@ -109,10 +116,15 @@ private struct SenderState: View {
 
     var body: some View {
         let moment = trace.moment(atStep: lab.step)
-        HStack(alignment: .top, spacing: 12) {
-            WindowCard(trace: trace, moment: moment, step: lab.step)
-            metrics(moment)
-                .frame(width: 300)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                WindowCard(trace: trace, moment: moment, step: lab.step).frame(minWidth: 420)
+                metrics(moment).frame(width: 300)
+            }
+            VStack(spacing: 12) {
+                WindowCard(trace: trace, moment: moment, step: lab.step)
+                metrics(moment)
+            }
         }
     }
 
@@ -150,6 +162,8 @@ private struct SenderState: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .contentTransition(.numericText())
+                // Os quatro cartões com a mesma altura, com o valor em mono ou não.
+                .frame(height: 22)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

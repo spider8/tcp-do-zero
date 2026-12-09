@@ -7,6 +7,14 @@ struct TopologyView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        ShrinkToFit(minWidth: StageLayout.minWidth) { stage }
+        .overlay {
+            if lab.loading { ProgressView("Rodando a simulação…") }
+        }
+        .stage()
+    }
+
+    private var stage: some View {
         GeometryReader { geo in
             let layout = StageLayout(size: geo.size)
             let topology = lab.simulation?.topology
@@ -31,10 +39,6 @@ struct TopologyView: View {
             .opacity(lab.loading ? 0.4 : 1)
             .animation(reduceMotion ? nil : .easeInOut(duration: lab.stepAnimationDuration), value: lab.step)
         }
-        .overlay {
-            if lab.loading { ProgressView("Rodando a simulação…") }
-        }
-        .stage()
     }
 
     /// O que aparece embaixo do endereço: o papel do roteador, ou o estado das conexões do nó.
@@ -77,6 +81,8 @@ struct TopologyView: View {
 struct StageLayout {
     static let nodeNames = ["ana", "bia", "r1", "web"]
     static let cardSize = CGSize(width: 164, height: 66)
+    /// Abaixo desta largura os três cartões de uma linha não cabem com os fios entre eles.
+    static let minWidth: CGFloat = 660
     static let internetSize = CGSize(width: 180, height: 52)
     static let wireLabelSize: CGFloat = 10
     /// A barra de reprodução flutua sobre esta faixa de baixo do palco.
@@ -97,13 +103,17 @@ struct StageLayout {
 
     func point(_ node: String) -> CGPoint {
         switch node {
-        case "ana": at(0.12, 0.2)
-        case "bia": at(0.12, 0.66)
+        case "ana": CGPoint(x: leftColumn, y: 0.2 * size.height)
+        case "bia": CGPoint(x: leftColumn, y: 0.66 * size.height)
         case "r1": at(0.5, 0.43)
-        case "web": at(0.87, 0.43)
+        case "web": CGPoint(x: min(0.87 * size.width, size.width - Self.cardSize.width / 2 - Self.edge), y: 0.43 * size.height)
         default: internet
         }
     }
+
+    /// Os cartões das pontas nunca encostam na borda do palco.
+    private static let edge: CGFloat = 12
+    private var leftColumn: CGFloat { max(0.12 * size.width, Self.cardSize.width / 2 + Self.edge) }
 
     /// O meio da LAN, onde os cabos de ana, bia e r1 se encontram.
     var hub: CGPoint { at(0.31, 0.43) }
