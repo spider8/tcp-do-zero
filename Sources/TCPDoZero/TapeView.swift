@@ -2,51 +2,62 @@ import SwiftUI
 import TCPCore
 
 /// A fita do Reassembler depois de um `insert`: o pedaço que chegou, e o fluxo na referência
-/// e na peça do aluno, célula por célula. Verde é escrito na saída, âmbar é guardado à espera.
+/// e na peça do aluno, célula por célula. Cada estado tem cor e forma: escrito é cheio,
+/// guardado é listrado, errado leva um canto marcado e o que não cabe é tracejado.
 struct TapeView: View {
     let run: TestResult
     /// O passo com a foto a desenhar.
     let upTo: Int
 
-    private static let cell: CGFloat = 22
     private static let gap: CGFloat = 2
     private static let maxCells = 24
+    private static let labelWidth: CGFloat = 74
 
     var body: some View {
         let step = run.steps[upTo]
-        let shot = step.ref ?? step.snap
         VStack(alignment: .leading, spacing: 6) {
-            if let shot {
+            if let shot = step.ref ?? step.snap {
+                row("insert", cells: insertCells(shot), description: insertDescription(shot))
                 HStack(spacing: 10) {
-                    LabelText("insert", color: Theme.tertiary).frame(width: 74, alignment: .leading)
-                    insertRow(shot)
-                }
-                HStack(spacing: 10) {
-                    Color.clear.frame(width: 74, height: 1)
+                    Color.clear.frame(width: Self.labelWidth, height: 1)
                     indexRow
                 }
                 if let ref = step.ref {
-                    HStack(spacing: 10) {
-                        LabelText("referência", color: Theme.tertiary).frame(width: 74, alignment: .leading)
-                        referenceRow(ref)
-                    }
+                    let cells = referenceCells(ref)
+                    row("referência", cells: cells, description: describe(written: ref.written, cells: cells))
                 }
-                HStack(spacing: 10) {
-                    LabelText("sua peça", color: Theme.tertiary).frame(width: 74, alignment: .leading)
-                    if let snap = step.snap {
-                        studentRow(snap, ref: step.ref)
-                    } else {
+                if let snap = step.snap {
+                    let cells = studentCells(snap, ref: step.ref)
+                    row("sua peça", cells: cells, description: describe(written: snap.written, cells: cells))
+                } else {
+                    HStack(spacing: 10) {
+                        LabelText("sua peça").frame(width: Self.labelWidth, alignment: .leading)
                         Text("a peça lançou uma exceção neste passo")
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.fail)
-                            .frame(height: Self.cell)
+                            .frame(height: TapeCellView.size)
                     }
+                    .accessibilityElement(children: .combine)
                 }
                 summary(student: step.snap, ref: step.ref)
                     .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func row(_ title: String, cells: [TapeCell], description: String) -> some View {
+        HStack(spacing: 10) {
+            LabelText(title).frame(width: Self.labelWidth, alignment: .leading)
+            HStack(spacing: Self.gap) {
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+                    TapeCellView(cell: cell)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(description)
     }
 
     // MARK: Células
@@ -73,121 +84,104 @@ struct TapeView: View {
         HStack(spacing: Self.gap) {
             ForEach(0..<count, id: \.self) { i in
                 Text("\(i)")
-                    .font(.system(size: 9, design: .monospaced))
+                    .font(.system(size: Theme.minimumSize, design: .monospaced))
                     .foregroundStyle(Theme.tertiary)
-                    .frame(width: Self.cell)
+                    .frame(width: TapeCellView.size)
             }
         }
+        .accessibilityHidden(true)
     }
 
-    private func insertRow(_ shot: TapeSnapshot) -> some View {
-        let range = shot.first..<(shot.first + shot.data.count)
+    private func insertCells(_ shot: TapeSnapshot) -> [TapeCell] {
         let chars = Array(shot.data)
-        return HStack(spacing: Self.gap) {
-            ForEach(0..<count, id: \.self) { i in
-                if range.contains(i) {
-                    cellBox(String(chars[i - shot.first]), fill: SegmentPalette.color(.data).opacity(0.22), stroke: SegmentPalette.color(.data))
-                } else if shot.last, i == range.upperBound {
-                    Image(systemName: "flag.checkered")
-                        .font(.system(size: 10))
-                        .foregroundStyle(SegmentPalette.color(.fin))
-                        .frame(width: Self.cell, height: Self.cell)
-                        .help("O fluxo acaba aqui")
-                } else {
-                    Color.clear.frame(width: Self.cell, height: Self.cell)
-                }
-            }
+        let range = shot.first..<(shot.first + chars.count)
+        return (0..<count).map { i in
+            if range.contains(i) { return .incoming(chars[i - shot.first]) }
+            if shot.last, i == range.upperBound { return .end }
+            return .blank
         }
     }
 
-    private func referenceRow(_ ref: TapeSnapshot) -> some View {
+    // Os testes nunca leem da saída, então o primeiro índice que não cabe é a capacidade.
+    private func referenceCells(_ ref: TapeSnapshot) -> [TapeCell] {
         let written = Array(ref.written)
         let pending = Set(ref.cells ?? [])
         let chars = known
-        return HStack(spacing: Self.gap) {
-            ForEach(0..<count, id: \.self) { i in
-                if i < written.count {
-                    cellBox(String(written[i]), fill: Theme.pass.opacity(0.25), stroke: Theme.pass.opacity(0.6))
-                } else if pending.contains(i) {
-                    cellBox(chars[i].map(String.init) ?? "?", fill: Theme.warn.opacity(0.2), stroke: Theme.warn.opacity(0.7))
-                } else {
-                    emptyCell(outside: i >= limit(ref))
-                }
-            }
+        return (0..<count).map { i in
+            if i < written.count { return .written(written[i]) }
+            if pending.contains(i) { return .pending(chars[i] ?? "?") }
+            return i >= ref.capacity ? .outside : .free
         }
     }
 
     /// Da peça do aluno só se vê a saída: o que ficou guardado é só um número.
-    private func studentRow(_ snap: TapeSnapshot, ref: TapeSnapshot?) -> some View {
+    private func studentCells(_ snap: TapeSnapshot, ref: TapeSnapshot?) -> [TapeCell] {
         let written = Array(snap.written)
         let expected = ref.map { Array($0.written) }
-        return HStack(spacing: Self.gap) {
-            ForEach(0..<count, id: \.self) { i in
-                if i < written.count {
-                    let wrong = expected.map { i >= $0.count || $0[i] != written[i] } ?? false
-                    cellBox(
-                        String(written[i]),
-                        fill: (wrong ? Theme.fail : Theme.pass).opacity(0.25),
-                        stroke: (wrong ? Theme.fail : Theme.pass).opacity(0.7)
-                    )
-                } else if let expected, i < expected.count {
-                    cellBox("", fill: .clear, stroke: Theme.fail.opacity(0.7), dashed: true)
-                } else {
-                    emptyCell(outside: i >= limit(snap))
-                }
+        return (0..<count).map { i in
+            if i < written.count {
+                let wrong = expected.map { i >= $0.count || $0[i] != written[i] } ?? false
+                return wrong ? .wrong(written[i]) : .written(written[i])
             }
+            if let expected, i < expected.count { return .missing }
+            return i >= snap.capacity ? .outside : .free
         }
     }
 
-    /// O primeiro índice que não cabe: os testes nunca leem da saída, então é a capacidade.
-    private func limit(_ shot: TapeSnapshot) -> Int { shot.capacity }
+    // MARK: VoiceOver
 
-    private func cellBox(_ text: String, fill: Color, stroke: Color, dashed: Bool = false) -> some View {
-        Text(text)
-            .font(.system(size: 12, weight: .medium, design: .monospaced))
-            .foregroundStyle(Theme.text)
-            .frame(width: Self.cell, height: Self.cell)
-            .background(fill, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(stroke, style: StrokeStyle(lineWidth: 1, dash: dashed ? [3, 2] : []))
-            )
+    private func insertDescription(_ shot: TapeSnapshot) -> String {
+        "\"\(shot.data)\" a partir do índice \(shot.first)" + (shot.last ? ", último pedaço" : "")
     }
 
-    private func emptyCell(outside: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(outside ? Color.clear : Theme.fill)
-            .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(Theme.hairline, style: StrokeStyle(lineWidth: 1, dash: outside ? [2, 3] : []))
-            )
-            .frame(width: Self.cell, height: Self.cell)
+    private func describe(written: String, cells: [TapeCell]) -> String {
+        var parts = [written.isEmpty ? "nada escrito" : "escrito \"\(written)\""]
+        let groups: [(String, (TapeCell) -> Bool)] = [
+            ("guardados", { if case .pending = $0 { true } else { false } }),
+            ("errados", { if case .wrong = $0 { true } else { false } }),
+            ("faltando", { $0 == .missing }),
+        ]
+        for (name, matches) in groups {
+            let indices = cells.indices.filter { matches(cells[$0]) }
+            if !indices.isEmpty { parts.append("\(name) nos índices " + indices.map(String.init).joined(separator: ", ")) }
+        }
+        if let first = cells.firstIndex(of: .outside) { parts.append("não cabe a partir do índice \(first)") }
+        return parts.joined(separator: "; ")
     }
 
     // MARK: Resumo
 
     private func summary(student: TapeSnapshot?, ref: TapeSnapshot?) -> some View {
-        HStack(spacing: 16) {
-            legend(Theme.pass, "escrito")
-            legend(Theme.warn, "guardado")
-            legend(Theme.tertiary, "não cabe", dashed: true)
+        HStack(alignment: .top, spacing: 16) {
+            // Quatro itens numa grade: numa linha só, com `fixedSize`, alargavam a tela.
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
+                GridRow {
+                    legend(.written(nil), "escrito")
+                    legend(.pending(nil), "guardado")
+                }
+                GridRow {
+                    legend(.wrong(nil), "errado")
+                    legend(.outside, "não cabe")
+                }
+            }
             Spacer(minLength: 8)
             if let student {
-                counter("guardados", student.pending, ref?.pending)
-                counter("fechado", student.closed ? "sim" : "não", ref.map { $0.closed ? "sim" : "não" })
+                VStack(alignment: .trailing, spacing: 4) {
+                    counter("guardados", student.pending, ref?.pending)
+                    counter("fechado", student.closed ? "sim" : "não", ref.map { $0.closed ? "sim" : "não" })
+                }
             }
         }
         .font(.system(size: 11))
     }
 
-    private func legend(_ color: Color, _ text: String, dashed: Bool = false) -> some View {
+    private func legend(_ cell: TapeCell, _ text: String) -> some View {
         HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 2)
-                .strokeBorder(color, style: StrokeStyle(lineWidth: 1, dash: dashed ? [2, 2] : []))
-                .background(dashed ? .clear : color.opacity(0.25), in: RoundedRectangle(cornerRadius: 2))
-                .frame(width: 10, height: 10)
-            Text(text).foregroundStyle(Theme.secondary).lineLimit(1).fixedSize()
+            TapeCellView(cell: cell, size: 12)
+            Text(text).foregroundStyle(Theme.secondary).lineLimit(1)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Legenda: \(text)")
     }
 
     private func counter<T: Equatable & CustomStringConvertible>(_ name: String, _ mine: T, _ expected: T?) -> some View {
@@ -198,8 +192,136 @@ struct TapeView: View {
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .foregroundStyle(wrong ? Theme.fail : Theme.text)
             if wrong, let expected {
-                Text("(referência: \(expected.description))").foregroundStyle(Theme.tertiary)
+                Text("(referência: \(expected.description))").foregroundStyle(Theme.secondary)
             }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// O estado de uma célula da fita. O caractere é opcional para a legenda, que só mostra a forma.
+private enum TapeCell: Equatable {
+    case incoming(Character)
+    /// Depois do último pedaço: o fim do fluxo.
+    case end
+    case blank
+    case written(Character?)
+    case wrong(Character?)
+    case pending(Character?)
+    /// A referência escreveu aqui e a peça não.
+    case missing
+    case free
+    case outside
+}
+
+private struct TapeCellView: View {
+    static let size: CGFloat = 22
+
+    let cell: TapeCell
+    var size: CGFloat = Self.size
+
+    var body: some View {
+        switch cell {
+        case .blank:
+            Color.clear.frame(width: size, height: size)
+        case .end:
+            Image(systemName: "flag.checkered")
+                .font(.system(size: 10))
+                .foregroundStyle(SegmentPalette.color(.fin))
+                .frame(width: size, height: size)
+                .help("O fluxo acaba aqui")
+        default:
+            box
+        }
+    }
+
+    private var box: some View {
+        let shape = RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
+        let style = self.style
+        return Text(character.map(String.init) ?? "")
+            .font(.system(size: 12, weight: .medium, design: .monospaced))
+            .foregroundStyle(Theme.text)
+            .frame(width: size, height: size)
+            .background {
+                ZStack {
+                    shape.fill(style.fill)
+                    if let hatch = style.hatch {
+                        Hatch().stroke(hatch, lineWidth: 1).clipShape(shape)
+                    }
+                }
+            }
+            .overlay {
+                shape.strokeBorder(style.stroke, style: StrokeStyle(lineWidth: style.lineWidth, dash: style.dash))
+                if style.corner {
+                    Corner(length: size * 0.4).fill(Theme.fail).clipShape(shape)
+                }
+            }
+    }
+
+    private var character: Character? {
+        switch cell {
+        case .incoming(let c): c
+        case .written(let c), .wrong(let c), .pending(let c): c
+        default: nil
+        }
+    }
+
+    private struct Style {
+        var fill: Color = .clear
+        var stroke: Color
+        var lineWidth: CGFloat = 1
+        var dash: [CGFloat] = []
+        var hatch: Color?
+        var corner = false
+    }
+
+    private var style: Style {
+        switch cell {
+        case .incoming:
+            let blue = SegmentPalette.color(.data)
+            return Style(fill: blue.opacity(0.22), stroke: blue)
+        case .written:
+            return Style(fill: Theme.pass.opacity(0.22), stroke: Theme.pass.opacity(0.7))
+        case .wrong:
+            return Style(fill: Theme.fail.opacity(0.22), stroke: Theme.fail, lineWidth: 1.5, corner: true)
+        case .pending:
+            return Style(fill: Theme.warn.opacity(0.1), stroke: Theme.warn.opacity(0.8), hatch: Theme.warn.opacity(0.35))
+        case .missing:
+            return Style(stroke: Theme.fail, dash: [3, 2], corner: true)
+        case .free:
+            return Style(fill: Theme.fill, stroke: Theme.hairline)
+        case .outside:
+            return Style(stroke: Theme.tertiary.opacity(0.6), dash: [2, 3])
+        case .end, .blank:
+            return Style(stroke: .clear)
+        }
+    }
+}
+
+/// Listras diagonais, para o guardado não depender só do âmbar.
+private struct Hatch: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        var x = rect.minX - rect.height
+        while x < rect.maxX {
+            path.move(to: CGPoint(x: x, y: rect.maxY))
+            path.addLine(to: CGPoint(x: x + rect.height, y: rect.minY))
+            x += 5
+        }
+        return path
+    }
+}
+
+/// O canto de cima à direita, marcado: a célula difere da referência.
+private struct Corner: Shape {
+    let length: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.maxX - length, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + length))
+            path.closeSubpath()
         }
     }
 }

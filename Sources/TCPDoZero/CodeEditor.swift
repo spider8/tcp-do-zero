@@ -18,19 +18,12 @@ enum CodePalette {
     }
 
     static let text = NSColor(Theme.text)
-    static func font(_ size: CGFloat = 13) -> NSFont { NSFont.monospacedSystemFont(ofSize: size, weight: .regular) }
+    static func font(_ size: CGFloat) -> NSFont { NSFont.monospacedSystemFont(ofSize: size, weight: .regular) }
 
-    /// TypeScript colorido para mostrar fora do editor (a solução, valores dos testes).
-    static func attributed(_ code: String, size: CGFloat = 12) -> AttributedString {
-        attributed(code, spans: Highlighter.typeScript(code), size: size)
-    }
-
-    static func attributed(_ code: String, spans: [HighlightSpan], size: CGFloat = 12) -> AttributedString {
-        let ns = NSMutableAttributedString(string: code, attributes: [
-            .foregroundColor: text,
-            .font: NSFont.monospacedSystemFont(ofSize: size, weight: .regular),
-        ])
-        for span in spans where NSMaxRange(span.range) <= ns.length {
+    /// TypeScript colorido para mostrar fora do editor, como a solução.
+    static func attributed(_ code: String, size: CGFloat) -> AttributedString {
+        let ns = NSMutableAttributedString(string: code, attributes: [.foregroundColor: text, .font: font(size)])
+        for span in Highlighter.typeScript(code) where NSMaxRange(span.range) <= ns.length {
             ns.addAttribute(.foregroundColor, value: color(span.kind), range: span.range)
         }
         return (try? AttributedString(ns, including: \.appKit)) ?? AttributedString(code)
@@ -52,6 +45,7 @@ struct LineReveal: Equatable {
 }
 
 /// Editor de TypeScript: realce, números de linha, ⌘/ comenta com `//` e ⌘↩ chama `onRun`.
+/// O corpo é `fontSize` vezes a escala de Visualizar ▸ Aumentar o texto.
 struct CodeEditor: NSViewRepresentable {
     @Binding var text: String
     var marks: [LineMark] = []
@@ -62,8 +56,6 @@ struct CodeEditor: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let template = NSTextView.scrollableTextView()
-        let tv = template.documentView as! NSTextView
         let scroll = PassthroughScrollView()
         // Desde o macOS 14 as views não recortam o próprio desenho: sem isto, a linha da margem
         // de números escapa do editor e sobe até a barra da janela.
@@ -74,16 +66,22 @@ struct CodeEditor: NSViewRepresentable {
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
 
-        let editor = EditorTextView(frame: tv.frame, textContainer: tv.textContainer)
-        editor.autoresizingMask = tv.autoresizingMask
-        editor.minSize = tv.minSize
-        editor.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        // TextKit 1 montado à mão: a margem e as marcas de linha usam o NSLayoutManager, e pedir
+        // o layoutManager a um editor TextKit 2 o rebaixaria no meio do caminho.
+        let storage = NSTextStorage()
+        let layout = NSLayoutManager()
+        storage.addLayoutManager(layout)
+        let unlimited = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        let container = NSTextContainer(size: unlimited)
+        container.widthTracksTextView = false
+        layout.addTextContainer(container)
+
+        let editor = EditorTextView(frame: .zero, textContainer: container)
+        editor.autoresizingMask = [.width, .height]
+        editor.minSize = .zero
+        editor.maxSize = unlimited
         editor.isVerticallyResizable = true
         editor.isHorizontallyResizable = true
-        editor.textContainer?.widthTracksTextView = false
-        editor.textContainer?.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        editor.font = CodePalette.font(fontSize)
-        editor.textColor = CodePalette.text
         editor.backgroundColor = .clear
         editor.drawsBackground = false
         editor.insertionPointColor = NSColor(Theme.link)
@@ -98,20 +96,22 @@ struct CodeEditor: NSViewRepresentable {
         editor.usesFindBar = true
         editor.isIncrementalSearchingEnabled = true
         editor.textContainerInset = NSSize(width: 6, height: 10)
-        editor.typingAttributes = [.font: CodePalette.font(fontSize), .foregroundColor: CodePalette.text]
         editor.delegate = context.coordinator
         editor.onRun = { [weak coordinator = context.coordinator] in coordinator?.parent.onRun?() }
         scroll.documentView = editor
 
-        context.coordinator.textView = editor
         let ruler = LineNumberRuler(textView: editor)
         ruler.clipsToBounds = true
         scroll.verticalRulerView = ruler
         scroll.hasVerticalRuler = true
         scroll.rulersVisible = true
-        context.coordinator.ruler = ruler
+
+        let c = context.coordinator
+        c.textView = editor
+        c.ruler = ruler
+        c.pointSize = fontSize * context.environment.textScale
         editor.string = text
-        context.coordinator.rehighlight()
+        c.applyFont()
         return scroll
     }
 
@@ -129,6 +129,11 @@ struct CodeEditor: NSViewRepresentable {
                 return NSValue(range: NSRange(location: min(range.location, length), length: 0))
             }
         }
+        let size = fontSize * context.environment.textScale
+        if c.pointSize != size {
+            c.pointSize = size
+            c.applyFont()
+        }
         if c.appliedMarks != marks {
             c.appliedMarks = marks
             c.paintLines()
@@ -144,6 +149,7 @@ struct CodeEditor: NSViewRepresentable {
         var parent: CodeEditor
         weak var textView: EditorTextView?
         weak var ruler: LineNumberRuler?
+        var pointSize: CGFloat = 13
         var appliedMarks: [LineMark] = []
         var revealed: LineReveal?
 
@@ -155,11 +161,21 @@ struct CodeEditor: NSViewRepresentable {
             rehighlight()
         }
 
+        /// Troca o corpo do editor e da margem, por exemplo depois de ⌘+.
+        func applyFont() {
+            guard let tv = textView else { return }
+            let font = CodePalette.font(pointSize)
+            tv.font = font
+            tv.typingAttributes = [.font: font, .foregroundColor: CodePalette.text]
+            ruler?.textSize = pointSize
+            rehighlight()
+        }
+
         func rehighlight() {
             guard let tv = textView, let storage = tv.textStorage else { return }
             let full = NSRange(location: 0, length: storage.length)
             storage.beginEditing()
-            let font = CodePalette.font(parent.fontSize)
+            let font = CodePalette.font(pointSize)
             storage.setAttributes([.font: font, .foregroundColor: CodePalette.text], range: full)
             for span in Highlighter.typeScript(tv.string) where NSMaxRange(span.range) <= storage.length {
                 storage.addAttribute(.foregroundColor, value: CodePalette.color(span.kind), range: span.range)
@@ -169,7 +185,6 @@ struct CodeEditor: NSViewRepresentable {
             }
             storage.endEditing()
             paintLines()
-            ruler?.needsDisplay = true
         }
 
         /// Fundo nas linhas marcadas, como atributo temporário: não entra no desfazer.
@@ -182,8 +197,7 @@ struct CodeEditor: NSViewRepresentable {
                     lm.addTemporaryAttribute(.backgroundColor, value: NSColor(Theme.fail).withAlphaComponent(0.16), forCharacterRange: r)
                 }
             }
-            ruler?.marks = Dictionary(parent.marks.map { ($0.line, $0.message) }, uniquingKeysWith: { a, _ in a })
-            ruler?.needsDisplay = true
+            ruler?.markedLines = Set(parent.marks.map(\.line))
         }
 
         func reveal(line: Int) {
@@ -337,16 +351,26 @@ final class PassthroughScrollView: NSScrollView {
     }
 }
 
-/// Números de linha na margem, com as linhas de erro em vermelho.
+/// Números de linha na margem, com as linhas de erro em vermelho e um ponto ao lado.
 final class LineNumberRuler: NSRulerView {
     weak var textView: NSTextView?
-    var marks: [Int: String] = [:]
+    var markedLines: Set<Int> = [] {
+        didSet { needsDisplay = true }
+    }
+    /// O corpo do código: os números acompanham o ⌘+, um pouco menores.
+    var textSize: CGFloat = 13 {
+        didSet { updateThickness() }
+    }
+
+    private var font: NSFont {
+        .monospacedDigitSystemFont(ofSize: max(Theme.minimumSize, textSize * 11 / 13), weight: .regular)
+    }
 
     init(textView: NSTextView) {
         self.textView = textView
         super.init(scrollView: textView.enclosingScrollView, orientation: .verticalRuler)
         clientView = textView
-        ruleThickness = 40
+        updateThickness()
         NotificationCenter.default.addObserver(self, selector: #selector(redraw), name: NSView.boundsDidChangeNotification, object: textView.enclosingScrollView?.contentView)
         NotificationCenter.default.addObserver(self, selector: #selector(redraw), name: NSText.didChangeNotification, object: textView)
     }
@@ -355,11 +379,29 @@ final class LineNumberRuler: NSRulerView {
 
     @objc private func redraw() { needsDisplay = true }
 
+    /// Três algarismos, mais o ponto da marca à esquerda e uma folga à direita.
+    private func updateThickness() {
+        let digits = NSAttributedString(string: "888", attributes: [.font: font]).size().width
+        ruleThickness = max(40, ceil(digits) + 20)
+        needsDisplay = true
+    }
+
+    // Sem fundo próprio: o do editor aparece por trás, e a margem segue a aparência com ele.
+    override var isOpaque: Bool { false }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(Theme.hairline).setFill()
+        NSRect(x: bounds.maxX - 1, y: dirtyRect.minY, width: 1, height: dirtyRect.height).fill()
+        drawHashMarksAndLabels(in: dirtyRect)
+    }
+
     override func drawHashMarksAndLabels(in rect: NSRect) {
         guard let tv = textView, let lm = tv.layoutManager, let tc = tv.textContainer else { return }
-        NSColor(Theme.panel).setFill()
-        bounds.fill()
-
         let ns = tv.string as NSString
         let visible = tv.visibleRect
         let glyphs = lm.glyphRange(forBoundingRect: visible, in: tc)
@@ -371,17 +413,19 @@ final class LineNumberRuler: NSRulerView {
             let prefix = ns.substring(to: chars.location)
             line = prefix.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
         }
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        let font = self.font
+        let normal = NSColor(Theme.tertiary)
+        let marked = NSColor(Theme.fail)
         var index = chars.location
         let y0 = convert(NSPoint.zero, from: tv).y + tv.textContainerInset.height
 
         func draw(_ n: Int, at rectY: CGFloat, height: CGFloat) {
-            let color = marks[n] != nil ? NSColor(Theme.fail) : NSColor(Theme.tertiary)
-            let label = NSAttributedString(string: "\(n)", attributes: [.font: font, .foregroundColor: color])
+            let isMarked = markedLines.contains(n)
+            let label = NSAttributedString(string: "\(n)", attributes: [.font: font, .foregroundColor: isMarked ? marked : normal])
             let size = label.size()
             label.draw(at: NSPoint(x: ruleThickness - size.width - 8, y: y0 + rectY + (height - size.height) / 2))
-            if marks[n] != nil {
-                NSColor(Theme.fail).setFill()
+            if isMarked {
+                marked.setFill()
                 NSBezierPath(ovalIn: NSRect(x: 4, y: y0 + rectY + height / 2 - 3, width: 6, height: 6)).fill()
             }
         }
