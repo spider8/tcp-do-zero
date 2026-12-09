@@ -18,7 +18,7 @@ r1    eth2        172.16.0.1      02:00:00:00:00:21
 web   eth0        192.168.7.10    02:00:00:00:00:10
 ```
 
-Repare que r1 tem três endereços IP e três MACs, um par por interface. Um roteador não tem "o" endereço: tem um em cada rede que ele liga.
+Repare que r1 tem três endereços IP e três MACs, um par por interface. Um roteador não tem “o” endereço: tem um em cada rede que ele liga.
 
 ## Na minha rede ou não?
 

@@ -128,7 +128,7 @@ func networkRunsWithEverySolutionAsStudentFiles(scenario: String) async throws {
         #expect(!reading.rules.isEmpty)
     }
     let chapters = try Reading.loadAll(from: StackSources.resourceDirectory)
-    #expect(chapters.map(\.id) == ["camadas", "enderecos", "conexao", "perda"])
+    #expect(chapters.map(\.id) == ["camadas", "enderecos", "conexao", "perda", "real"])
     for chapter in chapters {
         #expect(chapter.text.contains("## "))
     }

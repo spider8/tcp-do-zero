@@ -30,7 +30,7 @@ function describe(c: Conn, m: TCPSenderMessage): string {
 function sends(t: TestContext, c: Conn, label: string, action: (tx: (m: TCPSenderMessage) => void) => void, expected: string[]): TCPSenderMessage[] {
   const sent: TCPSenderMessage[] = [];
   t.do(label, () => action(m => sent.push({ ...m })));
-  t.expect('mensagens enviadas', () => sent.map(m => describe(c, m)), expected);
+  t.expect('segmentos enviados', () => sent.map(m => describe(c, m)), expected);
   return sent;
 }
 
@@ -118,7 +118,7 @@ test('A janela limita o que sai', (t, P) => {
   inFlight(t, c, 4);
 });
 
-test('No máximo MAX_PAYLOAD_SIZE bytes por mensagem', (t, P) => {
+test('No máximo MAX_PAYLOAD_SIZE bytes por segmento', (t, P) => {
   const c = open(t, P, 40000);
   connect(t, c, 2500);
   const data = 'a'.repeat(1000) + 'b'.repeat(1000) + 'c'.repeat(1000) + 'd'.repeat(500);
@@ -170,7 +170,46 @@ test('O FIN sozinho quando não cabe', (t, P) => {
   inFlight(t, d, 4);
 });
 
-test('Acks parciais', (t, P) => {
+test('SYN e FIN no mesmo segmento', (t, P) => {
+  /* Com a janela inicial de 1, só o SYN cabe; o FIN espera o ack. */
+  const c = open(t, P, 1500);
+  t.do('input.close()', () => c.input.close());
+  push(t, c, ['SYN 0']);
+  inFlight(t, c, 1);
+  receive(t, c, 1, 10);
+  push(t, c, ['seq 1 FIN']);
+  receive(t, c, 2, 10);
+  inFlight(t, c, 0);
+
+  /* Quem ouve primeiro o SYN do outro lado já sabe a janela antes de mandar o seu. */
+  const d = open(t, P, 1500);
+  t.do('input.close()', () => d.input.close());
+  receive(t, d, null, 10);
+  push(t, d, ['SYN 0 FIN']);
+  inFlight(t, d, 2);
+  push(t, d, []);
+  receive(t, d, 2, 10);
+  inFlight(t, d, 0);
+});
+
+test('FIN com janela zero vai como sonda', (t, P) => {
+  const c = open(t, P, 2222);
+  connect(t, c, 3);
+  write(t, c, 'abc', true);
+  push(t, c, ["seq 1 'abc'"]);
+  /* A janela fechou e não sobrou byte de dados: o FIN é a sonda. */
+  receive(t, c, 4, 0);
+  push(t, c, ['seq 4 FIN']);
+  push(t, c, []);
+  tick(t, c, 100, ['seq 4 FIN']);
+  retransmissions(t, c, 0);
+  tick(t, c, 100, ['seq 4 FIN']);
+  receive(t, c, 5, 0);
+  inFlight(t, c, 0);
+  push(t, c, []);
+});
+
+test('Ack parcial não reinicia o temporizador', (t, P) => {
   const c = open(t, P, 60);
   connect(t, c, 100);
   for (const data of ['ab', 'cd', 'ef']) {
@@ -181,9 +220,10 @@ test('Acks parciais', (t, P) => {
   tick(t, c, 60, []);
   receive(t, c, 3, 100);
   inFlight(t, c, 4);
-  /* O ack reconheceu 'ab' inteira: o temporizador recomeçou. */
+  /* O ack 3 cobre o segmento 'ab' inteiro: o temporizador recomeça do zero. */
   tick(t, c, 60, []);
-  /* Ack no meio de 'cd': conta para os números em trânsito, mas 'cd' continua pendente. */
+  /* O ack 4 cobre só metade de 'cd': conta para os números em voo, mas 'cd' continua
+     pendente e o temporizador segue contando. Os 60 ms de antes valem, e ele vence aos 100. */
   receive(t, c, 4, 100);
   inFlight(t, c, 3);
   tick(t, c, 40, ["seq 3 'cd'"]);
@@ -211,6 +251,30 @@ test('Acks impossíveis ou velhos são ignorados', (t, P) => {
   inFlight(t, c, 3);
 });
 
+test('Ack antigo não volta atrás nem mexe no temporizador', (t, P) => {
+  const c = open(t, P, 6060);
+  connect(t, c, 100);
+  write(t, c, 'ab');
+  push(t, c, ["seq 1 'ab'"]);
+  write(t, c, 'cd');
+  push(t, c, ["seq 3 'cd'"]);
+  receive(t, c, 3, 100);
+  inFlight(t, c, 2);
+  tick(t, c, 60, []);
+  /* O ack 1 é de antes do ack 3: nada volta para a lista e o temporizador segue. */
+  receive(t, c, 1, 100);
+  inFlight(t, c, 2);
+  tick(t, c, 40, ["seq 3 'cd'"]);
+  retransmissions(t, c, 1);
+  /* Repetir o ack 3 não zera o contador nem o RTO, que agora é 200. */
+  receive(t, c, 3, 100);
+  retransmissions(t, c, 1);
+  inFlight(t, c, 2);
+  tick(t, c, 199, []);
+  tick(t, c, 1, ["seq 3 'cd'"]);
+  retransmissions(t, c, 2);
+});
+
 test('Ack impossível não muda a janela; ack repetido muda', (t, P) => {
   const c = open(t, P, 3000);
   push(t, c, ['SYN 0']);
@@ -226,7 +290,7 @@ test('Ack impossível não muda a janela; ack repetido muda', (t, P) => {
   inFlight(t, c, 4);
 });
 
-test('Retransmite só a mais antiga, com recuo exponencial', (t, P) => {
+test('Retransmite só o mais antigo, com recuo exponencial', (t, P) => {
   const c = open(t, P, 800);
   connect(t, c, 100);
   write(t, c, 'ab');
@@ -246,7 +310,33 @@ test('Retransmite só a mais antiga, com recuo exponencial', (t, P) => {
   inFlight(t, c, 4);
 });
 
-test('Ack novo zera o RTO, o contador e o temporizador', (t, P) => {
+test('O SYN também dobra o RTO', (t, P) => {
+  const c = open(t, P, 31);
+  push(t, c, ['SYN 0']);
+  tick(t, c, 99, []);
+  tick(t, c, 1, ['SYN 0']);
+  retransmissions(t, c, 1);
+  tick(t, c, 199, []);
+  tick(t, c, 1, ['SYN 0']);
+  retransmissions(t, c, 2);
+  receive(t, c, 1, 100);
+  retransmissions(t, c, 0);
+  inFlight(t, c, 0);
+});
+
+test('push não reinicia o temporizador que já corre', (t, P) => {
+  const c = open(t, P, 5150);
+  connect(t, c, 100);
+  write(t, c, 'ab');
+  push(t, c, ["seq 1 'ab'"]);
+  tick(t, c, 60, []);
+  write(t, c, 'cd');
+  push(t, c, ["seq 3 'cd'"]);
+  /* O temporizador começou com 'ab' e vence 100 ms depois dele, e não de 'cd'. */
+  tick(t, c, 40, ["seq 1 'ab'"]);
+});
+
+test('Ack que cobre um segmento zera o RTO e o contador', (t, P) => {
   const c = open(t, P, 4500);
   connect(t, c, 100);
   write(t, c, 'ab');

@@ -19,7 +19,7 @@ Com dois segmentos, ana preencheu a janela inteira e parou. Ela não sabe se web
 
 ## Em voo e o temporizador
 
-Cada segmento enviado fica guardado numa lista até um ack cobri-lo por inteiro. Há um temporizador só, e não um por segmento. Ele começa quando sai um segmento e ele estava parado. Se o tempo chega ao RTO, o emissor manda de novo **só o segmento mais antigo da lista**, dobra o RTO e recomeça a contar. Quando um ack reconhece algo novo, o RTO volta ao inicial, a contagem de retransmissões zera e o temporizador recomeça, ou para se a lista ficou vazia.
+Cada segmento enviado fica guardado numa lista até um ack cobri-lo por inteiro. Há um temporizador só, e não um por segmento. Ele começa quando sai um segmento e ele estava parado. Se o tempo chega ao RTO, o emissor manda de novo **só o segmento mais antigo da lista**, dobra o RTO e recomeça a contar. Quando chega um ack que cobre um segmento inteiro, o segmento sai da lista, o RTO volta ao inicial, a contagem de retransmissões zera e o temporizador recomeça, ou para se a lista ficou vazia. Um ack que cobre só parte de um segmento não tira nada da lista e não mexe no temporizador. A RFC 6298 reinicia o temporizador a cada ack que reconhece dados novos, mesmo em parte de um segmento; este curso segue o CS 144.
 
 No cenário Perda no meio, ana manda três segmentos de 1.000 bytes e o do meio se perde na wan.
 
@@ -34,7 +34,7 @@ No cenário Perda no meio, ana manda três segmentos de 1.000 bytes e o do meio 
 
 O ack repetido não reconhece nada novo e não mexe no temporizador. Um TCP de verdade usa acks repetidos como pista de perda e retransmite depois do terceiro, sem esperar o RTO. O emissor desta pilha não faz isso; e aqui só chega um repetido, então nem a retransmissão rápida ajudaria.
 
-O segundo inteiro de espera parece muito para um caminho de 42 ms de ida e volta, e é. O RTO inicial da rede de bolso é fixo em 1.000 ms. Um TCP de verdade mede o tempo de ida e volta durante a conexão e ajusta o RTO a partir dessa medida.
+O segundo inteiro de espera parece muito para um caminho de 42 ms de ida e volta, e é. O RTO inicial da rede de bolso é fixo em 1.000 ms. Um TCP de verdade mede o tempo de ida e volta durante a conexão e ajusta o RTO a partir dessa medida; o próximo capítulo mostra a conta.
 
 ## Recuo exponencial
 
@@ -49,7 +49,7 @@ No cenário Roteamento, ana tenta abrir uma conexão com 8.8.8.8 e ninguém resp
 7050 ms   o próximo seria aqui (RTO 4 s), depois do fim do cenário
 ```
 
-Se as retransmissões seguidas passam de 8, a conexão desiste. Um único ack novo zera essa contagem.
+Se as retransmissões seguidas passam de 8, a conexão desiste. Um único ack que cobre um segmento inteiro zera essa contagem.
 
 ## Janela zero e sondagem
 

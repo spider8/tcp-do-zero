@@ -1,5 +1,11 @@
 // Números de sequência de 32 bits e o lado que recebe da conexão.
-// TWO_32 (2³²) e os tipos TCPSenderMessage e TCPReceiverMessage vêm da pilha.
+//
+// Já existem na pilha, prontos para usar:
+//   type Wrap32 = number
+//   const TWO_32 = 2 ** 32
+//   interface TCPSenderMessage { seqno: Wrap32; SYN: boolean; payload: string; FIN: boolean; RST: boolean }
+//   interface TCPReceiverMessage { ackno: Wrap32 | null; windowSize: number; RST: boolean }
+//   Reassembler e ByteStream, os dos checkpoints anteriores
 
 // O número absoluto n como Wrap32, contado a partir do zeroPoint (o ISN).
 function wrap(n: number, zeroPoint: Wrap32): Wrap32 {
