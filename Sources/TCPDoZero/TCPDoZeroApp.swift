@@ -19,16 +19,7 @@ struct TCPDoZeroApp: App {
         }
         // `-window 1100x680` abre a janela num tamanho, para conferir o mínimo sem arrastar a borda.
         let size = (UserDefaults.standard.string(forKey: "window") ?? "").split(separator: "x").compactMap { Double($0) }
-        if size.count == 2 {
-            NotificationCenter.default.addObserver(forName: NSWindow.didBecomeMainNotification, object: nil, queue: .main) { note in
-                guard let window = note.object as? NSWindow else { return }
-                Task { @MainActor in
-                    // Nunca abaixo do mínimo que a janela aceita ao arrastar.
-                    let least = window.contentMinSize
-                    window.setContentSize(NSSize(width: max(size[0], least.width), height: max(size[1], least.height)))
-                }
-            }
-        }
+        if size.count == 2 { LaunchWindow.open(at: NSSize(width: size[0], height: size[1])) }
     }
 
     var body: some Scene {
@@ -86,6 +77,28 @@ struct TCPDoZeroApp: App {
                         .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
                 }
                 .disabled(app.route != .network && app.route != .sender)
+            }
+        }
+    }
+}
+
+/// O tamanho pedido por `-window`, aplicado à primeira janela que aparecer.
+@MainActor
+private enum LaunchWindow {
+    private static var pending: NSSize?
+
+    static func open(at size: NSSize) {
+        pending = size
+        // Na primeira atualização da janela, e não quando ela vira a principal: aberto em segundo
+        // plano (`open -g`), o app nunca recebe esse aviso.
+        NotificationCenter.default.addObserver(forName: NSWindow.didUpdateNotification, object: nil, queue: .main) { note in
+            guard let window = note.object as? NSWindow else { return }
+            Task { @MainActor in
+                guard let size = pending, window.canBecomeMain else { return }
+                pending = nil
+                // Nunca abaixo do mínimo que a janela aceita ao arrastar.
+                let least = window.contentMinSize
+                window.setContentSize(NSSize(width: max(size.width, least.width), height: max(size.height, least.height)))
             }
         }
     }
@@ -193,6 +206,7 @@ struct Sidebar: View {
         // linha da lista aparecia por baixo dele.
         VStack(spacing: 0) {
             list.safeAreaInset(edge: .top, spacing: 4) { NetworkHeader() }
+            Divider().padding(.horizontal, 12)
             ProgressFooter()
         }
     }
@@ -244,7 +258,8 @@ struct Sidebar: View {
                             Text("\(app.challenges.wonCount)/\(Challenge.all.count)")
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
-                                .foregroundStyle(app.challenges.wonCount > 0 ? Theme.pass : Theme.tertiary)
+                                // Sem vitórias, o tom do sistema: ele clareia na linha selecionada.
+                                .foregroundStyle(app.challenges.wonCount > 0 ? AnyShapeStyle(Theme.pass) : AnyShapeStyle(.secondary))
                         }
                     } icon: {
                         Image(systemName: "flag.checkered")
@@ -271,13 +286,13 @@ private struct CheckpointRow: View {
                 } else if progress.total > 0 {
                     Text("\(progress.passed)/\(progress.total)")
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(Theme.tertiary)
+                        .foregroundStyle(.secondary)
                 }
             }
         } icon: {
             Text("\(checkpoint.number)")
                 .font(.subheadline.weight(.semibold).monospaced())
-                .foregroundStyle(progress.solved ? Theme.pass : Theme.secondary)
+                .foregroundStyle(progress.solved ? AnyShapeStyle(Theme.pass) : AnyShapeStyle(.secondary))
         }
         .help(checkpoint.concept)
     }

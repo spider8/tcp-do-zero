@@ -96,7 +96,11 @@ final class AppModel {
         } catch {
             fatalError("Recursos do app faltando em \(resources.path): \(error)")
         }
-        let progress = ProgressStore()
+        // Com `-test`, o progresso vai para um arquivo temporário: a conferência não mexe no do aluno.
+        let launchTest = UserDefaults.standard.string(forKey: "test")
+        let progress = launchTest == nil
+            ? ProgressStore()
+            : ProgressStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("tcp-do-zero-\(UUID().uuidString).json"))
         runner = NetworkRunner(sources: sources)
         self.book = book
         self.progress = progress
@@ -108,6 +112,34 @@ final class AppModel {
         case .checkpoint(let id) where book.checkpoint(id: id) == nil: route = .welcome
         case .reading(let id) where !readings.contains(where: { $0.id == id }): route = .welcome
         default: route = saved ?? .welcome
+        }
+        if let launchTest { runAtLaunch(launchTest) }
+    }
+
+    /// `-test starter`, `-test solution` ou `-test <arquivo.ts>` na linha de comando: num checkpoint,
+    /// roda os testes com aquele código; no laboratório e nos desafios, `solution` põe as soluções
+    /// como peças do aluno. Serve para conferir o painel de testes e os desafios sem clicar.
+    private func runAtLaunch(_ what: String) {
+        switch route {
+        case .checkpoint:
+            guard let checkpoint = currentCheckpoint else { return }
+            let session = session(checkpoint)
+            switch what {
+            case "starter": break
+            case "solution": session.loadSolution()
+            default: if let code = try? String(contentsOfFile: what, encoding: .utf8) { session.code = code }
+            }
+            session.runTests()
+        case .network, .sender, .challenges:
+            if what == "solution" {
+                for checkpoint in book.checkpoints {
+                    progress.update(checkpoint.id) { $0.code = checkpoint.solution }
+                }
+                lab.myPieces = true
+            }
+            if route == .challenges { Task { await challenges.runAll() } }
+        case .welcome, .reading:
+            break
         }
     }
 

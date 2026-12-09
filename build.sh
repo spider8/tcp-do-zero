@@ -9,6 +9,10 @@
 #                                   o laboratório num cenário (handshake, perda, janela,
 #                                   roteamento, desafio-rajada, …) e num passo
 #   ./build.sh run -appearance light   uma aparência (light, dark, light-hc, dark-hc)
+#   ./build.sh run -window 1100x680     a janela num tamanho (nunca abaixo do mínimo)
+#   ./build.sh run -route checkpoint:sender -test solution
+#                                   roda os testes com a solução (ou starter, ou um arquivo .ts)
+#                                   sem gravar no progresso; em challenges, roda os desafios
 set -euo pipefail
 cd "$(dirname "$0")"
 

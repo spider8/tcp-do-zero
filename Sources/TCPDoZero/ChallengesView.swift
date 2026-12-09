@@ -83,7 +83,7 @@ private struct ChallengeCard: View {
                 .font(.system(size: 13 * scale))
                 .foregroundStyle(Theme.prose)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
                 fact("Prazo", Challenge.seconds(challenge.deadline))
                 fact("Põe à prova", challenge.stresses)
             }
