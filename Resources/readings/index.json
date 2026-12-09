@@ -1,0 +1,22 @@
+[
+  {
+    "id": "camadas",
+    "title": "Camadas e envelopes",
+    "summary": "O que a aplicação escreve vira segmento, datagrama e quadro, e cada peça da pilha cuida de um envelope."
+  },
+  {
+    "id": "enderecos",
+    "title": "MAC, IP e porta",
+    "summary": "Três endereços para três perguntas, o ARP que liga IP a MAC e o roteador que escolhe a saída."
+  },
+  {
+    "id": "conexao",
+    "title": "Uma conexão do começo ao fim",
+    "summary": "SYN, dados, acks cumulativos e FIN, e por que os números no fio dão a volta em 2³²."
+  },
+  {
+    "id": "perda",
+    "title": "Perda, janela e tempo",
+    "summary": "Quanto mandar sem resposta, quanto esperar antes de repetir e o que fazer quando o outro lado enche."
+  }
+]

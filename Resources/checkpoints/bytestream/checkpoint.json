@@ -1,0 +1,22 @@
+{
+  "number": 0,
+  "title": "ByteStream",
+  "concept": "uma fila de bytes com capacidade",
+  "pieces": ["ByteStream"],
+  "summary": "Tudo o que o TCP entrega para a aplicação passa por uma fila de bytes: de um lado alguém escreve, do outro alguém lê, na mesma ordem. Escreva o `ByteStream`, a fila que o resto da pilha usa nos dois sentidos de cada conexão.\n\nA fila tem uma **capacidade**: o máximo de bytes guardados ao mesmo tempo. `push` aceita só o que cabe e descarta o resto, sem erro. `peek` mostra o que está guardado sem tirar nada, e `pop(n)` tira até `n` bytes do começo, nunca mais do que há.\n\nQuem escreve avisa que acabou com `close`. Depois disso `push` não aceita mais nada. A fila só termina (`isFinished`) quando foi fechada **e** esvaziada. Os contadores `bytesPushed` e `bytesPopped` somam tudo desde o começo, e não só o que está guardado agora.\n\nOs bytes aqui são caracteres de uma string: um caractere conta como um byte.",
+  "hints": [
+    "Uma string guarda o conteúdo: `push` acrescenta no fim com `slice`, `pop` corta do começo.",
+    "`availableCapacity()` é a capacidade menos o que está guardado agora, e não menos o que já passou pela fila.",
+    "`isFinished()` precisa das duas coisas: `isClosed()` e nenhum byte guardado."
+  ],
+  "reading": {
+    "title": "Um cano com tamanho",
+    "text": "Toda conexão TCP tem dois `ByteStream`, um em cada sentido. Na ponta que envia, a aplicação escreve nele e o `TCPSender` lê dele para montar segmentos. Na ponta que recebe, o `Reassembler` escreve e a aplicação lê. O resto da pilha existe para copiar bytes de uma fila para a outra, do outro lado da rede, sem perder nem trocar a ordem.\n\nA **capacidade** é o que segura a memória, e ela aparece no fio: a janela que o receptor anuncia em cada segmento é o espaço livre da sua fila de entrada. No cenário Janela cheia, a fila de web tem 2.000 bytes e a aplicação lê 500 a cada 250 ms. Quando a fila enche, a janela anunciada cai para zero e ana passa a mandar só sondagens de 1 byte.\n\nO `close` é o jeito de o fim do fluxo atravessar a rede: a aplicação de ana fecha a escrita, o emissor manda o FIN, e o receptor de web fecha a fila dele quando o último byte entra. A aplicação de web só vê `isFinished` depois de ler o que sobrou.",
+    "rules": [
+      "`push` aceita o que cabe e descarta o resto, sem erro.",
+      "Depois de `close`, nada mais entra.",
+      "`bytesPushed` e `bytesPopped` só crescem; o espaço livre depende só do que está guardado agora.",
+      "`isFinished` exige as duas coisas: fechada e vazia."
+    ]
+  }
+}

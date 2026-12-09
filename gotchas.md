@@ -1,0 +1,67 @@
+# Gotchas
+
+Coisas que custaram tempo neste projeto e a regra que evita repetir.
+
+## JavaScriptCore
+
+- **`const` e `let` no topo de um script não viram propriedade do objeto global.** O
+  `context.objectForKeyedSubscript("__net")` devolvia `undefined` e toda simulação falhava com
+  "undefined is not an object", embora o Node (`vm.runInContext`) achasse o nome. Regra: o que
+  o Swift lê pelo objeto global é declarado com `var`.
+- **O formato da pilha de exceção muda entre motores.** O JavaScriptCore escreve
+  `route@user/router.ts:6:27`; o V8 escreve `at Router.route (user/router.ts:6:27)`. O
+  `describeCrash` aceita os dois, porque o motor também roda no Node para testes rápidos.
+
+## TCP e IP
+
+- **`x >>> 32` em JavaScript não zera o número**: o deslocamento é tomado módulo 32. A rota
+  `/0` precisa de caso à parte, tanto no roteador de referência quanto no do motor.
+- **Quem escreve tudo e fecha antes do handshake manda o FIN junto com o último segmento.** No
+  cenário de perda, ana já está em FIN_WAIT quando retransmite o 1001. Não é defeito.
+- **O receptor do CS 144 não manda atualização de janela quando a aplicação lê.** Com a janela
+  em zero, quem descobre que ela abriu é a sondagem de 1 byte do emissor, a cada RTO e sem
+  recuo exponencial. O cenário "Janela cheia" mostra isso de propósito.
+
+## SwiftUI
+
+- **Uma tela que não rola define a altura mínima da janela, e o SwiftUI mede essa altura na
+  largura mínima da coluna.** Na Rede de bolso, o subtítulo do cabeçalho tinha `fixedSize`
+  vertical. A 560 pt, com o seletor de cenário ao lado, ele quebrava em muitas linhas, a altura
+  mínima passava da janela, e a janela inteira era centralizada: a barra lateral e o inspetor
+  subiam para baixo da barra de ferramentas junto com a tela. Para achar a causa, troque a tela
+  do meio por um `Color` e veja se as outras colunas voltam ao lugar. Texto em tela fixa leva
+  `lineLimit`, nunca `fixedSize` vertical.
+
+### Atalho repetido entre o menu e a barra de ferramentas
+O menu do app recebe o atalho antes da janela: um item de `CommandMenu` com ⌘↩ engole o ⌘↩ do botão Testar e do editor em qualquer tela. Para o mesmo atalho valer em telas diferentes, desligue os itens do menu (`.disabled(...)`) fora da tela deles. Item desligado deixa o atalho passar.
+
+### `scrollTo` não enxerga `.offset`
+O `ScrollViewReader.scrollTo` rola até a posição de layout da view com o id. `.offset` só desenha
+a view em outro lugar, sem mudar o layout: um marcador "agora" posicionado com `offset` deixava
+o diagrama de sequência sempre no topo. Para marcar um ponto dentro de um conteúdo rolável, use
+um espaçador de verdade (`Color.clear.frame(height:)`) antes do marcador.
+
+### Legendas com `fixedSize` alargam a tela inteira
+Quatro rótulos com `fixedSize()` numa `HStack` passaram da largura da coluna, e a tela do
+Emissor ficou mais larga que a janela, com o título cortado à esquerda. Legenda com mais de
+dois itens vai numa `Grid` de duas colunas.
+
+## Motor da rede
+
+- **Um mapa de "quem ouve na porta" guarda uma lista, não um fluxo.** Com `listeners.set(port,
+  this)`, o segundo fluxo para a porta 80 tomava o lugar do primeiro e os dois SYNs caíam no
+  mesmo servidor; os dados de ana nunca chegavam. Só apareceu quando um cenário (Hora do rush)
+  pôs dois clientes na mesma porta. Cada SYN vai para o fluxo do cliente que o mandou.
+- **A conexão desiste quando passa de `MAX_RETX`, ou seja, depois da 9ª retransmissão.** A
+  mensagem dizia "8 retransmissões"; agora ela conta as que de fato saíram.
+- **Perda "aleatória" precisa ser a mesma em toda execução.** Os desafios sorteiam a perda por
+  um hash do número do quadro, nunca por `Math.random`: assim o resultado do aluno e o da
+  referência são comparáveis, e o teste de prazo não pisca.
+
+## Testando o app por fora
+
+- **Clicar numa linha da barra lateral com o app em segundo plano não a seleciona** (o
+  AXPress cai na célula, e o `List` ignora). Para abrir uma tela num teste, use
+  `./build.sh run -route sender` (ou `checkpoint:<id>`, `reading:<id>`, `challenges`).
+- O progresso fica em `~/Library/Application Support/TCPdoZero/progresso.json`. Testar o app
+  cria esse arquivo: apague depois, para não deixar estado que o aluno não criou.

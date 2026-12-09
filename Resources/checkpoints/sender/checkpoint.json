@@ -1,0 +1,23 @@
+{
+  "number": 3,
+  "title": "TCPSender",
+  "concept": "janela, temporizador e retransmissão",
+  "pieces": ["TCPSender"],
+  "summary": "O `TCPSender` é o lado que envia: lê o que a aplicação escreveu no `ByteStream` de saída, corta em mensagens e garante que elas cheguem, retransmitindo o que se perder. Ele não conhece a rede: `push` e `tick` recebem uma função `transmit` e a chamam com cada `TCPSenderMessage` que sai.\n\n`push(transmit)` manda tudo o que cabe na janela. A primeira mensagem leva o **SYN**, com `seqno` igual ao ISN. Os dados saem do `input`, no máximo `MAX_PAYLOAD_SIZE` bytes por mensagem. O **FIN** vai uma vez só, quando o `input` terminou (`isFinished`) e ainda sobra espaço na janela para ele. O emissor pode ter no ar números de sequência até o último ack mais a janela. Antes de ouvir o receptor, a janela vale 1, então o primeiro `push` manda só o SYN. Uma janela anunciada como zero também vale 1: um byte de sondagem descobre quando ela abre.\n\n`receive(msg)` lê o ack e a janela. Um ack além do que já foi enviado é ignorado por inteiro, janela inclusive. Já um ack repetido, que não reconhece nada novo, ainda traz a janela atual: é assim que uma janela fechada volta a abrir. Uma mensagem só deixa de estar pendente quando o ack cobre ela inteira. `sequenceNumbersInFlight()` conta os números de sequência enviados e ainda não reconhecidos. Um `RST` marca erro no `input`, e daí em diante toda mensagem sai com `RST`.\n\n`tick(ms, transmit)` faz o tempo passar. O temporizador começa quando sai uma mensagem e ele estava parado. Quando o tempo acumulado chega ao RTO, o emissor retransmite **só a mensagem pendente mais antiga** e recomeça a contar; se a janela não for zero, também dobra o RTO e soma 1 em `consecutiveRetransmissions()`. Quando um ack tira alguma mensagem da lista de pendentes, o RTO volta ao inicial, o contador zera e o temporizador recomeça do zero, ou para se não sobrou nada pendente. Um ack que não tira nenhuma não mexe no temporizador.\n\n`makeEmptyMessage()` devolve uma mensagem sem dados com o próximo `seqno`, útil para mandar só um ack: ela não ocupa número de sequência e nunca é retransmitida. Nos testes, os números de sequência aparecem absolutos: o SYN é 0, o primeiro byte é 1.",
+  "hints": [
+    "Guarde números absolutos: o próximo a enviar e o último reconhecido. Dá para mandar enquanto o próximo for menor que o reconhecido mais a janela, com janela zero contando como 1. O SYN e o FIN também ocupam espaço na janela.",
+    "Mantenha uma fila das mensagens pendentes, na ordem em que saíram. Um ack tira do começo da fila as que terminam (início mais `sequenceLength`) até o ack; `tick` retransmite só a primeira da fila.",
+    "Traga o ack para absoluto com `unwrap(ackno, isn, próximo)`. Com janela zero, `tick` retransmite sem dobrar o RTO e sem contar a retransmissão."
+  ],
+  "reading": {
+    "title": "Mandar e não esquecer",
+    "text": "O emissor lê do `ByteStream` e corta o fluxo em segmentos que caibam na janela anunciada pelo outro lado. Cada segmento enviado fica guardado até um ack cobri-lo. Se o ack não vem a tempo, o emissor manda de novo o mais antigo e dobra a espera: se a perda foi por excesso de tráfego, insistir no mesmo ritmo só piora.\n\nNa Perda no meio, ana manda 1, 1001 e 2001 de uma vez, porque a janela de web é 32.000. O ack 1001 tira o primeiro da lista e zera o temporizador. Depois vem outro 1001, repetido, que não muda nada além da janela. O emissor de referência não tenta adivinhar a perda pelos acks repetidos: espera o RTO de 1 s vencer e só então retransmite o 1001. No cenário Roteamento, ninguém responde ao SYN de ana para 8.8.8.8, e ele se repete com 1 s, depois 2 s de intervalo.\n\nA janela zero é o caso traiçoeiro. Se ana simplesmente parasse, ficaria parada para sempre, porque web não avisa quando lê. Por isso a janela zero conta como 1: ana manda um byte de sondagem e o repete a cada RTO, sem dobrar, até um ack trazer a janela aberta.",
+    "rules": [
+      "No ar, nunca mais números de sequência que o último ack mais a janela.",
+      "Só a mensagem pendente mais antiga é retransmitida.",
+      "Um ack novo volta o RTO ao valor inicial e zera as retransmissões.",
+      "Ack repetido só atualiza a janela; ack de algo nunca enviado é ignorado por inteiro.",
+      "Com janela zero, a sondagem se repete sem dobrar o RTO e sem contar retransmissão."
+    ]
+  }
+}

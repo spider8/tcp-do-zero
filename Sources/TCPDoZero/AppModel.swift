@@ -1,0 +1,127 @@
+import Foundation
+import Observation
+import TCPCore
+
+/// As telas do app.
+enum Route: Hashable {
+    case welcome
+    case network
+    case sender
+    case challenges
+    case checkpoint(String)
+    case reading(String)
+
+    /// Como a tela fica salva no progresso.
+    var key: String {
+        switch self {
+        case .welcome: "welcome"
+        case .network: "network"
+        case .sender: "sender"
+        case .challenges: "challenges"
+        case .checkpoint(let id): "checkpoint:" + id
+        case .reading(let id): "reading:" + id
+        }
+    }
+
+    init?(key: String) {
+        switch key {
+        case "welcome": self = .welcome
+        case "network": self = .network
+        case "sender": self = .sender
+        case "challenges": self = .challenges
+        default:
+            if key.hasPrefix("checkpoint:") {
+                self = .checkpoint(String(key.dropFirst("checkpoint:".count)))
+            } else if key.hasPrefix("reading:") {
+                self = .reading(String(key.dropFirst("reading:".count)))
+            } else {
+                return nil
+            }
+        }
+    }
+
+}
+
+/// O que o app inteiro compartilha: o motor, os checkpoints, o progresso e a tela aberta.
+@MainActor
+@Observable
+final class AppModel {
+    let runner: NetworkRunner
+    let book: CheckpointBook
+    let readings: [Reading]
+    let progress: ProgressStore
+    let lab: NetworkLab
+    let challenges: ChallengeBoard
+
+    var route: Route {
+        didSet { progress.lastRoute = route.key }
+    }
+
+    /// A peça escolhida no mapa das Boas-vindas, pelo id do checkpoint.
+    var mapPiece = "bytestream"
+
+    enum PieceStatus {
+        /// Passou em todos os testes.
+        case mine
+        /// O aluno começou, mas ainda não passou em tudo.
+        case building
+        case reference
+    }
+
+    func status(_ checkpoint: Checkpoint) -> PieceStatus {
+        let saved = progress.progress(checkpoint.id)
+        if saved.solved { return .mine }
+        if let code = saved.code, code != checkpoint.starter { return .building }
+        return .reference
+    }
+
+    /// A próxima peça a fazer: a primeira que ainda não passou em tudo.
+    var nextCheckpoint: Checkpoint? {
+        book.checkpoints.first { !progress.progress($0.id).solved }
+    }
+
+    /// Uma sessão por checkpoint, para o resultado dos testes sobreviver à troca de tela.
+    @ObservationIgnored private var sessions: [String: CheckpointSession] = [:]
+
+    init(resources: URL = StackSources.resourceDirectory) {
+        let sources: StackSources
+        let book: CheckpointBook
+        do {
+            sources = try StackSources.load(from: resources)
+            book = try CheckpointBook.load(from: resources, stack: sources.stack)
+            readings = try Reading.loadAll(from: resources)
+        } catch {
+            fatalError("Recursos do app faltando em \(resources.path): \(error)")
+        }
+        let progress = ProgressStore()
+        runner = NetworkRunner(sources: sources)
+        self.book = book
+        self.progress = progress
+        lab = NetworkLab(runner: runner, book: book, progress: progress)
+        challenges = ChallengeBoard(runner: runner, lab: lab, progress: progress)
+        // `-route network` na linha de comando abre direto numa tela; senão, a última aberta.
+        let saved = (UserDefaults.standard.string(forKey: "route") ?? progress.lastRoute).flatMap(Route.init(key:))
+        switch saved {
+        case .checkpoint(let id) where book.checkpoint(id: id) == nil: route = .welcome
+        case .reading(let id) where !readings.contains(where: { $0.id == id }): route = .welcome
+        default: route = saved ?? .welcome
+        }
+    }
+
+    func session(_ checkpoint: Checkpoint) -> CheckpointSession {
+        if let open = sessions[checkpoint.id] { return open }
+        let session = CheckpointSession(checkpoint: checkpoint, app: self)
+        sessions[checkpoint.id] = session
+        return session
+    }
+
+    var currentReading: Reading? {
+        guard case .reading(let id) = route else { return nil }
+        return readings.first { $0.id == id }
+    }
+
+    var currentCheckpoint: Checkpoint? {
+        guard case .checkpoint(let id) = route else { return nil }
+        return book.checkpoint(id: id)
+    }
+}

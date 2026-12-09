@@ -1,0 +1,23 @@
+{
+  "number": 2,
+  "title": "TCPReceiver",
+  "concept": "número de sequência de 32 bits, ack e janela",
+  "pieces": ["wrap", "unwrap", "TCPReceiver"],
+  "summary": "No cabeçalho TCP, cada byte tem um número de sequência de 32 bits que começa num valor qualquer, o **ISN**, e dá a volta em 2³². Dentro da pilha é mais fácil contar a partir de 0, sem volta: o número **absoluto**. `wrap(n, zeroPoint)` leva o absoluto `n` ao `Wrap32`: soma o `zeroPoint` (o ISN) e dá a volta em 2³². `unwrap(w, zeroPoint, checkpoint)` faz o caminho de volta: muitos absolutos, separados por 2³², dão o mesmo `w`, e a resposta é o mais perto do `checkpoint`, acima ou abaixo dele, nunca negativo.\n\nOs mesmos bytes têm três numerações. O SYN ocupa o absoluto 0, o primeiro byte de dados o 1, e o FIN o absoluto logo depois do último byte. O índice no fluxo, o que o `Reassembler` usa, começa em 0 no primeiro byte de dados: é o absoluto menos 1.\n\nO `TCPReceiver` recebe no construtor um `Reassembler` e o `ByteStream` em que ele escreve. `receive(msg)` guarda o ISN do primeiro segmento com SYN e ignora tudo o que chega antes. Depois disso, cada segmento vira um `insert` no `Reassembler`, com o FIN como último pedaço. Um segmento sem SYN cujo `seqno` é o próprio ISN é ignorado: esse número é do SYN. Um segmento com `RST` marca erro no stream.\n\n`send()` diz ao outro lado o que o receptor espera. `ackno` é `null` antes do SYN; depois, é o `Wrap32` do próximo absoluto esperado, que conta o SYN, os bytes já escritos no stream e o FIN, este **só depois que o stream fechou**. `windowSize` é a capacidade disponível do stream, no máximo 65535, e `RST` é `true` quando o stream tem erro.",
+  "hints": [
+    "O receptor só precisa guardar o ISN. O resto (quantos bytes já foram escritos, se o stream fechou, quanto ainda cabe) o `ByteStream` já sabe.",
+    "Em `unwrap`, ache primeiro a distância de `zeroPoint` até `w` dentro de uma volta, entre 0 e 2³² − 1. Os candidatos são essa distância mais um número inteiro de voltas; escolha o número de voltas que fica mais perto do `checkpoint`, sem passar de 0 para baixo.",
+    "Em `receive`, um bom `checkpoint` é o próximo absoluto esperado, `bytesPushed() + 1`. O índice no fluxo é o absoluto menos 1, mas num segmento com SYN os dados começam no absoluto seguinte ao do `seqno`."
+  ],
+  "reading": {
+    "title": "O que falta e quanto cabe",
+    "text": "O receptor responde duas perguntas em todo segmento que volta: qual o primeiro byte que ainda falta, o `ackno`, e quantos bytes ainda cabem, a janela. O ack é **cumulativo**: diz até onde tudo chegou, nunca o que chegou depois de um buraco. Na Perda no meio, web recebe o pedaço que começa em 2001 e responde 1001, o mesmo ack de antes. Só depois da retransmissão o ack salta para 3002, que conta o SYN, os 3.000 bytes e o FIN.\n\nOs 32 bits do cabeçalho dão a volta. ana começa no ISN 4294966796, 500 abaixo de 2³², então o segmento do absoluto 1001 sai no fio com `seqno` 501. Por isso o receptor guarda o ISN e converte cada `seqno` para absoluto com `unwrap`, tomando como referência o próximo byte que espera: dos infinitos candidatos, o certo é o mais perto de onde a conversa está.\n\nO receptor nunca fala por conta própria. A conexão pede a resposta dele quando manda um segmento, e manda um ack sempre que chega algo que ocupa número de sequência. Na Janela cheia, web lê 500 bytes a cada 250 ms, mas ana só descobre o espaço novo quando manda alguma coisa e o ack volta.",
+    "rules": [
+      "O ISN vem do primeiro segmento com SYN; antes dele, nada conta.",
+      "O ack aponta o primeiro byte que falta, nunca um depois de um buraco.",
+      "O FIN só entra no ack depois que o stream fechou.",
+      "A janela é o espaço livre do stream, no máximo 65535.",
+      "Para converter um `seqno`, a referência é o próximo absoluto esperado."
+    ]
+  }
+}

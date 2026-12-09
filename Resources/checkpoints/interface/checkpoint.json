@@ -1,0 +1,23 @@
+{
+  "number": 5,
+  "title": "NetworkInterface",
+  "concept": "ARP, do endereço IP ao endereço MAC",
+  "pieces": ["NetworkInterface"],
+  "summary": "O IP sabe para qual endereço IP mandar cada datagrama, mas o Ethernet só entrega para endereços MAC. Escreva a `NetworkInterface`, que faz a ponte com o ARP e põe cada datagrama num quadro Ethernet entregue à função `transmit` do construtor.\n\n`sendDatagram(dgram, nextHop)`: se o MAC de `nextHop` é conhecido, manda na hora um quadro `ipv4` do seu MAC para o dele, com o datagrama intacto. Se não é, guarda o datagrama e manda para `BROADCAST` um quadro `arp` com um pedido: `op: 'request'`, o seu MAC e o seu IP como remetente, `targetIp` igual a `nextHop` e `targetMac` zerado (`'00:00:00:00:00:00'`). Enquanto esse pedido está pendente, outros datagramas para o mesmo `nextHop` só entram na fila, sem pedido novo.\n\n`recvFrame(frame)` ignora quadros cujo destino não é o seu MAC nem `BROADCAST`. Um quadro `ipv4` vai para a fila que `datagramsReceived()` devolve: o próprio array, que quem lê esvazia. De todo quadro `arp`, pedido ou resposta, a interface aprende o par `senderIp` e `senderMac` e manda, na ordem em que chegaram, os datagramas que esperavam por esse IP. Se for um pedido pelo **seu** IP, responde a quem perguntou com `op: 'reply'`, endereçado ao MAC dele.\n\n`tick(ms)` conta o tempo. Uma entrada do cache vale `ARP_ENTRY_TTL` (30 s) desde que foi aprendida; aprender de novo recomeça a conta. Um pedido sem resposta vale `ARP_REQUEST_TTL` (5 s): completado esse tempo, a interface **desiste** dele e descarta os datagramas que esperavam, e o próximo `sendDatagram` para aquele endereço pergunta de novo.",
+  "hints": [
+    "Três tabelas resolvem: o cache (IP para MAC e idade), os pedidos pendentes (IP para idade) e as filas de espera (IP para datagramas). Um `Map` para cada.",
+    "Em `recvFrame`, aprenda com o ARP antes de decidir se responde: um pedido por outro IP também ensina o MAC de quem perguntou.",
+    "As idades crescem em `tick` e vencem com `>=`: somados 30 000 ms a entrada já não vale, com 29 999 ainda vale. O mesmo vale para os 5 000 ms do pedido."
+  ],
+  "reading": {
+    "title": "Quem tem este IP?",
+    "text": "O IP escolhe o próximo salto, mas quem carrega o datagrama é o Ethernet, e o Ethernet só entende endereços MAC. A `NetworkInterface` faz a tradução: pergunta em broadcast quem tem aquele IP, guarda a resposta num cache e, enquanto ela não vem, segura os datagramas numa fila.\n\nNo começo de todo cenário, ninguém conhece o MAC de ninguém. O primeiro quadro de ana é um pedido ARP por 10.0.0.1; r1 responde 1 ms depois e só então o SYN sai. r1 faz o mesmo na wan, por 192.168.7.10, e espera 40 ms pela resposta. A LAN é um hub, então todo pedido chega a todos: no cenário Roteamento, o pedido de bia por 10.0.0.1 ensina a ana o MAC de bia. O de r1 ela não aprende, porque a resposta foi só para bia.\n\nO pedido tem prazo. No Roteamento, r1 pergunta pelo 172.16.0.2 na eth2 e ninguém responde. As retransmissões do SYN de ana para 8.8.8.8 entram na mesma fila sem gerar pedido novo, e tudo é descartado quando o pedido completa 5 s.",
+    "rules": [
+      "MAC conhecido: o quadro sai na hora. Desconhecido: o datagrama espera e sai um pedido.",
+      "Um pedido pendente por IP; os datagramas seguintes só entram na fila.",
+      "Todo ARP que chega ensina o par IP e MAC de quem mandou, pedido ou resposta.",
+      "Só se responde a pedido pelo próprio IP.",
+      "Entrada do cache vale 30 s; pedido sem resposta vale 5 s e leva a fila junto."
+    ]
+  }
+}
