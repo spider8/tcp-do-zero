@@ -321,12 +321,22 @@ struct MarkdownText: View {
     private var size: CGFloat { baseSize * scale }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: size * 0.75) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                view(block)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
+                view(block).padding(.top, gap(before: i))
             }
         }
         .textSelection(.enabled)
+    }
+
+    /// O espaço acima de cada bloco. O título fica mais perto do texto que ele abre do que do
+    /// que veio antes, e o vão entre parágrafos é a entrelinha mais meia linha: com menos que
+    /// isso, um parágrafo novo se confunde com uma linha nova.
+    private func gap(before index: Int) -> CGFloat {
+        guard index > 0 else { return 0 }
+        if case .heading = blocks[index] { return size * 1.9 }
+        if case .heading = blocks[index - 1] { return size * 0.55 }
+        return size * (leading + 0.7)
     }
 
     @ViewBuilder private func view(_ block: Block) -> some View {
@@ -337,14 +347,17 @@ struct MarkdownText: View {
             Text(text)
                 .font(.system(size: size * 1.2, weight: .bold))
                 .foregroundStyle(Theme.text)
-                .padding(.top, size * 0.7)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .id(text)
         case .list(let items):
-            VStack(alignment: .leading, spacing: size * 0.35) {
+            VStack(alignment: .leading, spacing: size * (leading + 0.2)) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("•").foregroundStyle(Theme.tertiary).accessibilityHidden(true)
+                        Text("•")
+                            .font(.system(size: size, design: design))
+                            .foregroundStyle(Theme.secondary)
+                            .accessibilityHidden(true)
                         prose(item)
                     }
                 }
@@ -352,7 +365,7 @@ struct MarkdownText: View {
         case .code(let code):
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(code)
-                    .font(.system(size: max(size * 0.78, Theme.minimumSize + 1), design: .monospaced))
+                    .font(.system(size: max(size * 0.76, Theme.minimumSize + 1), design: .monospaced))
                     .foregroundStyle(Theme.text)
                     .lineSpacing(3)
                     .fixedSize()

@@ -2,7 +2,7 @@ import SwiftUI
 import TCPCore
 
 /// Um capítulo dos Fundamentos, para ler antes (ou no meio) dos checkpoints. Corpo em serifada
-/// numa coluna de 640 pt, como nos capítulos do Language Model Builder.
+/// numa coluna de 600 pt, que dá cerca de 70 caracteres por linha.
 struct ReadingView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.textScale) private var scale
@@ -14,11 +14,11 @@ struct ReadingView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header(index)
-                    Divider().padding(.vertical, 22 * scale)
+                    Divider().padding(.top, 24 * scale).padding(.bottom, 26 * scale)
                     MarkdownText(text: reading.text, size: 17, design: .serif, leading: 0.45)
                     footer(index)
                 }
-                .frame(maxWidth: 640 * scale, alignment: .leading)
+                .frame(maxWidth: 600 * scale, alignment: .leading)
                 .padding(.horizontal, 40)
                 .padding(.top, 28)
                 .padding(.bottom, 48)
@@ -34,22 +34,27 @@ struct ReadingView: View {
     }
 
     private func header(_ index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 10 * scale) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 LabelText("Capítulo \(index + 1) de \(app.readings.count)", color: Theme.link)
                 if app.progress.isRead(reading.id) {
                     Pill(text: "Lido", color: Theme.pass, symbol: "checkmark")
                 }
             }
+            .frame(height: 20)
             Text(reading.title)
                 .font(.system(size: 32 * scale, weight: .bold))
+                .tracking(-0.4)
                 .foregroundStyle(Theme.text)
-                .accessibilityAddTraits(.isHeader)
-            Text(reading.summary)
-                .font(.system(size: 19 * scale, design: .serif).italic())
-                .foregroundStyle(Theme.secondary)
-                .lineSpacing(5 * scale)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 8 * scale)
+            Text(reading.summary)
+                .font(.system(size: 18 * scale, design: .serif).italic())
+                .foregroundStyle(Theme.secondary)
+                .lineSpacing(7 * scale)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 16 * scale)
         }
     }
 
