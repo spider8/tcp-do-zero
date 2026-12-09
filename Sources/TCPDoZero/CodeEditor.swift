@@ -112,6 +112,15 @@ struct CodeEditor: NSViewRepresentable {
         c.pointSize = fontSize * context.environment.textScale
         editor.string = text
         c.applyFont()
+        // O arquivo abre no começo. O cursor nascia no fim do texto, e a margem de números entra
+        // como recuo do conteúdo: um arquivo mais largo que o editor nascia em x = 0, com o
+        // começo de cada linha escondido por baixo dela.
+        editor.setSelectedRange(NSRange(location: 0, length: 0))
+        DispatchQueue.main.async {
+            let clip = scroll.contentView
+            clip.scroll(to: NSPoint(x: -clip.contentInsets.left, y: -clip.contentInsets.top))
+            scroll.reflectScrolledClipView(clip)
+        }
         return scroll
     }
 
