@@ -92,7 +92,7 @@ extension Simulation {
             let reason = event.reason == "perda no enlace"
                 ? "O cenário derruba este quadro. Quem mandou não recebe aviso nenhum."
                 : "Não há ninguém do outro lado do enlace \(event.link ?? "") para receber."
-            return EventText(route: "no enlace \(event.link ?? "")", title: "\(frame.label) se perde", detail: reason)
+            return EventText(route: "no enlace \(event.link ?? "")", title: "\(frame.phraseName) se perde", detail: reason)
         }
         return EventText(route: node, title: event.kind.rawValue, detail: "")
     }

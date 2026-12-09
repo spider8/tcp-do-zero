@@ -71,7 +71,7 @@ private struct FrameSection: View {
                     ("destino", ip.dst),
                     ("TTL", "\(ip.ttl)"),
                     ("protocolo", "6 (TCP)"),
-                    ("tamanho", "\(20 + 20 + tcp.len) B"),
+                    ("tamanho", "\(Numbers.integer(20 + 20 + tcp.len)) B"),
                 ])
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -178,7 +178,9 @@ private struct FieldRows: View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
             ForEach(rows, id: \.0) { name, value in
                 GridRow {
+                    // A mesma largura em Ethernet, IPv4 e TCP: os valores dos três grupos se alinham.
                     Text(name).font(.callout).foregroundStyle(Theme.secondary)
+                        .frame(minWidth: 62, alignment: .leading)
                     Text(value).font(.subheadline.monospaced()).textSelection(.enabled)
                 }
             }

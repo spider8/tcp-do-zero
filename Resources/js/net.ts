@@ -84,6 +84,11 @@ var __net = (() => {
     if (!ok) throw new ContractError(piece, message);
   }
 
+  /* 3000 bytes como a tela escreve em toda parte: "3.000 B". */
+  function bytes(n: number): string {
+    return String(n).replace(/\B(?=(\d{3})+$)/g, '.') + ' B';
+  }
+
   function clone<T>(x: T): T {
     return JSON.parse(JSON.stringify(x));
   }
@@ -742,7 +747,7 @@ var __net = (() => {
         this.written += c.outbound.bytesPushed() - before;
         if (this.written === this.data.length) {
           c.outbound.close();
-          this.app(this.client.name, 'escreveu ' + this.written + ' B e fechou o envio');
+          this.app(this.client.name, 'escreveu ' + bytes(this.written) + ' e fechou o envio');
         }
       }
       c.push();
@@ -757,12 +762,12 @@ var __net = (() => {
         s.inbound.pop(chunk.length);
         this.received += chunk;
         this.lastRead = now;
-        if (this.flow.readChunk) this.app(this.server!.name, 'leu ' + chunk.length + ' B');
+        if (this.flow.readChunk) this.app(this.server!.name, 'leu ' + bytes(chunk.length));
       }
       if (!this.serverClosed && s.inbound.isFinished()) {
         this.serverClosed = true;
         s.outbound.close();
-        this.app(this.server!.name, 'recebeu ' + this.received.length + ' B ' + (this.received === this.data ? 'íntegros' : 'diferentes do enviado') + ' e fechou');
+        this.app(this.server!.name, 'recebeu ' + bytes(this.received.length) + ' ' + (this.received === this.data ? 'íntegros' : 'diferentes do enviado') + ' e fechou');
       }
       s.push();
       if (!this.reported && this.settled() && !this.flow.expectFailure) {
