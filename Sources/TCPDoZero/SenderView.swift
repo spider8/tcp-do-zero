@@ -82,7 +82,7 @@ struct SenderView: View {
                 swatch(SegmentPalette.color(.ack).opacity(0.45), "limite da janela", bar: false, dashed: true)
             }
         }
-        .font(.system(size: 11))
+        .font(.subheadline)
         .foregroundStyle(Stage.address)
         .padding(.leading, 48)
     }
@@ -145,7 +145,7 @@ private struct SenderState: View {
         VStack(alignment: .leading, spacing: 6) {
             LabelText(title)
             Text(value)
-                .font(mono ? .system(size: 15, weight: .bold, design: .monospaced) : .system(size: 13, weight: .bold))
+                .font(mono ? .title3.bold().monospaced() : .headline)
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -154,7 +154,7 @@ private struct SenderState: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(radius: 12)
+        .card()
         .help(help ?? "")
         .accessibilityElement(children: .combine)
     }
@@ -178,7 +178,7 @@ private struct WindowCard: View {
                 LabelText("Janela do emissor · números de sequência")
                 Spacer()
                 Text("0 a \(Numbers.integer(trace.span))")
-                    .font(.system(size: 10.5, design: .monospaced))
+                    .font(.caption.monospaced())
                     .foregroundStyle(Theme.secondary)
             }
             bar
@@ -192,7 +192,7 @@ private struct WindowCard: View {
                     if !lost.isEmpty { key(Theme.fail, "perdido, sem ninguém saber", dashed: true) }
                 }
             }
-            .font(.system(size: 11.5))
+            .font(.callout)
             .foregroundStyle(Theme.prose)
             Divider().overlay(Theme.hairline)
             queue
@@ -218,13 +218,13 @@ private struct WindowCard: View {
             let w = geo.size.width
             let unit = w / CGFloat(max(trace.span, 1))
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.track)
+                RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous).fill(Theme.track)
                 Rectangle().fill(Self.acked).frame(width: unit * CGFloat(moment.acked))
                 Rectangle().fill(Self.flying)
                     .frame(width: unit * CGFloat(moment.next - moment.acked))
                     .offset(x: unit * CGFloat(moment.acked))
                 if room > 0 {
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.rowRadius - 3, style: .continuous)
                         .strokeBorder(SegmentPalette.color(.ack), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         .frame(width: max(4, unit * CGFloat(min(room, trace.span - moment.next))))
                         .padding(.vertical, 3)
@@ -238,7 +238,7 @@ private struct WindowCard: View {
                         .offset(x: unit * CGFloat(m.seq))
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
         }
         .frame(height: 34)
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: moment.acked)
@@ -279,7 +279,7 @@ private struct WindowCard: View {
             if moment.outstanding.isEmpty {
                 GridRow {
                     Text("Nada em voo. O temporizador fica parado.")
-                        .font(.system(size: 11.5))
+                        .font(.callout)
                         .foregroundStyle(Theme.secondary)
                         .gridCellColumns(4)
                 }
@@ -291,11 +291,11 @@ private struct WindowCard: View {
                     Text(Numbers.ms(m.sentAt) + (m.retransmit ? " " + MessageStyle.retransmitMark : ""))
                     situation(m)
                 }
-                .font(.system(size: 11, design: .monospaced))
+                .font(.subheadline.monospaced())
             }
             if moment.outstanding.count > Self.queueRows {
                 GridRow {
-                    Text("e mais \(moment.outstanding.count - Self.queueRows)").font(.system(size: 11)).foregroundStyle(Theme.tertiary).gridCellColumns(4)
+                    Text("e mais \(moment.outstanding.count - Self.queueRows)").font(.subheadline).foregroundStyle(Theme.tertiary).gridCellColumns(4)
                 }
             }
         }
@@ -312,7 +312,7 @@ private struct WindowCard: View {
                 Text("a caminho").foregroundStyle(Theme.secondary)
             }
         }
-        .font(.system(size: 11.5))
+        .font(.callout)
     }
 }
 
@@ -327,18 +327,17 @@ struct SenderInspector: View {
                 if let checkpoint = app.book.checkpoint(id: "sender") {
                     LabelText("Checkpoint \(checkpoint.number)")
                     if let reading = checkpoint.reading {
-                        Text(reading.title).font(.system(size: 20, weight: .bold))
+                        Text(reading.title).font(Theme.panelTitle)
                         MarkdownText(text: reading.text, size: 13.5)
                         RulesBox(rules: reading.rules)
                     } else {
-                        Text(checkpoint.title).font(.system(size: 20, weight: .bold))
+                        Text(checkpoint.title).font(Theme.panelTitle)
                         MarkdownText(text: checkpoint.summary, size: 13.5)
                     }
                     if let tip { TipBox(title: tip.title, text: tip.text) }
                     Button { app.route = .checkpoint(checkpoint.id) } label: {
                         Label("Escrever o meu emissor", systemImage: "chevron.left.forwardslash.chevron.right")
                     }
-                    .buttonStyle(.glass)
                 }
             }
             .padding(16)
@@ -393,7 +392,7 @@ struct RulesBox: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(radius: 12)
+        .card(radius: Theme.innerRadius)
     }
 }
 
@@ -405,13 +404,13 @@ struct TipBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 12.5 * scale, weight: .bold)).foregroundStyle(Theme.text)
+            Text(title).font(.system(size: 13 * scale, weight: .semibold)).foregroundStyle(Theme.text)
             Text(text).font(.system(size: 12 * scale)).foregroundStyle(Theme.prose).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(radius: 12, fill: Theme.link.opacity(0.1))
+        .card(radius: Theme.innerRadius, fill: Theme.link.opacity(0.1))
         .accessibilityElement(children: .combine)
     }
 }

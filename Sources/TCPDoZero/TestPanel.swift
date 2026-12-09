@@ -24,30 +24,24 @@ struct TestPanel: View {
     @ViewBuilder private var detail: some View {
         if let error = session.compileError {
             Notice(symbol: "exclamationmark.triangle", color: Theme.fail, title: "O arquivo não compila; os testes não rodaram.") {
-                Text(error.message).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+                Text(error.message).font(.callout.monospaced()).textSelection(.enabled)
                 if let line = error.line {
-                    Button("Ir para a linha \(line)") { onReveal(line) }.buttonStyle(.link).font(.system(size: 12))
+                    Button("Ir para a linha \(line)") { onReveal(line) }.buttonStyle(.link).font(.callout)
                 }
             }
         } else if let failure = session.failure {
             Notice(symbol: "bolt.horizontal.circle", color: Theme.fail, title: "O app não conseguiu rodar os testes.") {
-                Text(failure).font(.system(size: 12)).textSelection(.enabled)
+                Text(failure).font(.callout).textSelection(.enabled)
             }
         } else if let index = session.selectedTest, let run = session.result(index) {
             TestDetail(session: session, run: run, onReveal: onReveal)
                 .id(run.index)
         } else if let index = session.selectedTest, session.names.indices.contains(index) {
-            ContentUnavailableView {
-                Label(session.names[index], systemImage: "circle.dashed")
-            } description: {
-                Text("Este teste ainda não rodou. Use Testar (⌘↩).")
-            }
+            EmptyState(symbol: "circle.dashed", title: session.names[index],
+                       text: "Este teste ainda não rodou. Use Testar (⌘↩).")
         } else {
-            ContentUnavailableView {
-                Label("Escreva a peça e rode os testes", systemImage: "play.circle")
-            } description: {
-                Text("Use Testar (⌘↩). Cada teste mostra, passo a passo, o que a sua peça fez e o que se esperava dela.")
-            }
+            EmptyState(symbol: "play.circle", title: "Escreva a peça e rode os testes",
+                       text: "Use Testar (⌘↩). Cada teste mostra, passo a passo, o que a sua peça fez e o que se esperava dela.")
         }
     }
 }
@@ -63,23 +57,19 @@ private struct RunSummary: View {
             status
             Spacer(minLength: 8)
             if session.allPassed {
-                ActionBar(spacing: 8) {
+                HStack(spacing: 8) {
                     Button { session.requestSolution() } label: { Label("Comparar", systemImage: "eye") }
-                        .buttonStyle(.glass)
                         .help("Comparar com a peça de referência")
-                        .glassEffectTransition(.materialize)
                     if let next = session.nextCheckpoint {
                         Button { session.showNextCheckpoint() } label: { Label("Próxima peça", systemImage: "arrow.right") }
-                            .buttonStyle(.glassProminent)
-                            .tint(Theme.accent)
+                            .buttonStyle(.borderedProminent)
                             .help("Abrir \(next.title) (⌘])")
-                            .glassEffectTransition(.materialize)
                     }
                 }
                 .transition(.opacity)
             }
         }
-        .font(.system(size: 12.5))
+        .font(.body)
         .padding(.horizontal, 14)
         .frame(minHeight: 46)
         .background(session.allPassed ? Theme.pass.opacity(0.1) : .clear)
@@ -95,13 +85,13 @@ private struct RunSummary: View {
         } else if session.allPassed, let text = session.resultText {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 16))
+                    .font(.title3)
                     .foregroundStyle(Theme.pass)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(text).fontWeight(.semibold).foregroundStyle(Theme.text)
                     Text(session.nextCheckpoint.map { "Próxima peça: \($0.title)." } ?? "A pilha está completa.")
-                        .font(.system(size: 11.5))
+                        .font(.callout)
                         .foregroundStyle(Theme.secondary)
                 }
             }
@@ -157,7 +147,7 @@ private struct TestRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             symbol.frame(width: 14)
             Text(name)
-                .font(.system(size: 12.5))
+                .font(.body)
                 .lineLimit(2)
             Spacer(minLength: 0)
         }
@@ -210,7 +200,7 @@ private struct TestDetail: View {
                         if run.outcome == .timedOut {
                             Notice(symbol: "hourglass", color: Theme.warn, title: "Passou de \(Int(NetworkRunner.testTimeLimit)) s e foi interrompido.") {
                                 Text("Provável laço sem fim: confira as condições de parada dos seus `while` e `for`.")
-                                    .font(.system(size: 12))
+                                    .font(.callout)
                                     .foregroundStyle(Theme.secondary)
                             }
                         }
@@ -269,7 +259,7 @@ private struct TestDetail: View {
         VStack(alignment: .leading, spacing: 4) {
             LabelText("console.log")
             ForEach(Array(run.logs.enumerated()), id: \.offset) { _, line in
-                Text(line).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.secondary).textSelection(.enabled)
+                Text(line).font(.subheadline.monospaced()).foregroundStyle(Theme.secondary).textSelection(.enabled)
             }
         }
         .padding(10)
@@ -308,7 +298,7 @@ private struct StepRow: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(selected ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .background(selected ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
         // A linha tem um botão e texto selecionável dentro: o VoiceOver recebe tudo como um
         // elemento só, com o botão virando uma ação.
         .accessibilityElement(children: .ignore)
@@ -331,11 +321,11 @@ private struct StepRow: View {
 
     @ViewBuilder private var icon: some View {
         if !step.ok {
-            Image(systemName: "xmark").foregroundStyle(Theme.fail).font(.system(size: 10, weight: .bold))
+            Image(systemName: "xmark").foregroundStyle(Theme.fail).font(.caption.bold())
         } else if step.kind == .check {
-            Image(systemName: "checkmark").foregroundStyle(Theme.pass).font(.system(size: 10, weight: .bold))
+            Image(systemName: "checkmark").foregroundStyle(Theme.pass).font(.caption.bold())
         } else {
-            Image(systemName: "arrow.forward").foregroundStyle(Theme.tertiary).font(.system(size: 10, weight: .semibold))
+            Image(systemName: "arrow.forward").foregroundStyle(Theme.tertiary).font(.caption.weight(.semibold))
         }
     }
 
@@ -346,7 +336,7 @@ private struct StepRow: View {
                 if let at = step.at {
                     Button("Ir para a linha \(at.line) de \(at.file).ts") { onReveal(at.line) }
                         .buttonStyle(.link)
-                        .font(.system(size: 12))
+                        .font(.callout)
                 }
             }
         } else {
@@ -383,7 +373,7 @@ private struct Notice<Content: View>: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(title).font(.body.weight(.semibold)).foregroundStyle(Theme.text)
                 content
             }
             Spacer(minLength: 0)

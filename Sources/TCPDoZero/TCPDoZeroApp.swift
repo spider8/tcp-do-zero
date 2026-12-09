@@ -157,7 +157,7 @@ struct ContentView: View {
             Image(systemName: "chevron.compact.right").foregroundStyle(Theme.tertiary)
             Text(title).fontWeight(.semibold)
         }
-        .font(.system(size: 13))
+        .font(.body)
         .lineLimit(1)
         .padding(.horizontal, 6)
     }
@@ -298,13 +298,13 @@ private struct NetworkHeader: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "point.3.connected.trianglepath.dotted")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(width: 28, height: 28)
-                .background(Theme.brand.gradient, in: RoundedRectangle(cornerRadius: 7))
+                .background(Theme.brand.gradient, in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text("rede-de-bolso").font(.system(size: 13, weight: .semibold, design: .monospaced))
+                Text("rede-de-bolso").font(.body.weight(.semibold).monospaced())
                 Text("Cenário: \(lab.scenario.title)")
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondary)

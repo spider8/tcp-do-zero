@@ -20,8 +20,7 @@ struct ChallengesView: View {
                     Button { Task { await board.runAll() } } label: {
                         Label("Rodar todos", systemImage: "play.fill")
                     }
-                    .buttonStyle(.glassProminent)
-                    .tint(Theme.accent)
+                    .buttonStyle(.borderedProminent)
                     .disabled(!board.running.isEmpty)
                 }
                 piecesNote
@@ -56,7 +55,7 @@ struct ChallengesView: View {
             ? "Você ainda não começou nenhuma peça: os desafios rodam só com a referência e não contam como vencidos."
             : "Entram as peças que você começou: \(started.map(\.title).joined(separator: ", ")). O resto é a referência."
         return Label(text, systemImage: started.isEmpty ? "info.circle" : "person.crop.circle.badge.checkmark")
-            .font(.system(size: 12))
+            .font(.callout)
             .foregroundStyle(Theme.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -72,16 +71,16 @@ private struct ChallengeCard: View {
         let outcome = board.mine[challenge.id]
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(challenge.title).font(.system(size: 16, weight: .bold))
+                Text(challenge.title).font(.title3.bold())
                 Spacer()
                 if board.won(challenge) {
                     Label("vencido", systemImage: "checkmark.seal.fill")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.subheadline.bold())
                         .foregroundStyle(Theme.pass)
                 }
             }
             Text(challenge.summary)
-                .font(.system(size: 12.5 * scale))
+                .font(.system(size: 13 * scale))
                 .foregroundStyle(Theme.prose)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 14) {
@@ -95,7 +94,6 @@ private struct ChallengeCard: View {
                 Button { Task { await board.run(challenge) } } label: {
                     Label(outcome == nil ? "Rodar" : "Rodar de novo", systemImage: "play.fill")
                 }
-                .buttonStyle(.glass)
                 .disabled(board.running.contains(challenge.id))
                 if board.running.contains(challenge.id) {
                     ProgressView().controlSize(.small).accessibilityLabel("Rodando")
@@ -109,7 +107,6 @@ private struct ChallengeCard: View {
                 } label: {
                     Label("Ver na rede", systemImage: "point.3.connected.trianglepath.dotted")
                 }
-                .buttonStyle(.glass)
             }
             .controlSize(.small)
         }
@@ -126,27 +123,27 @@ private struct ChallengeCard: View {
     private func fact(_ name: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             LabelText(name)
-            Text(value).font(.system(size: 12, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+            Text(value).font(.callout.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     @ViewBuilder private func result(_ outcome: ChallengeBoard.Outcome?) -> some View {
         switch outcome {
         case nil:
-            Text("Ainda não rodou.").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+            Text("Ainda não rodou.").font(.callout).foregroundStyle(Theme.secondary)
         case .problem(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundStyle(Theme.fail)
                 .fixedSize(horizontal: false, vertical: true)
         case .verdict(let verdict):
             VStack(alignment: .leading, spacing: 4) {
                 Label(verdict.reason, systemImage: verdict.passed ? "checkmark.circle.fill" : "xmark.circle.fill")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.callout.weight(.medium))
                     .foregroundStyle(verdict.passed ? Theme.pass : Theme.fail)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verdict.retransmissions == 1 ? "1 retransmissão no caminho." : "\(verdict.retransmissions) retransmissões no caminho.")
-                    .font(.system(size: 11.5))
+                    .font(.callout)
                     .foregroundStyle(Theme.secondary)
             }
         }
@@ -186,7 +183,7 @@ private struct TimeBar: View {
                 if let reference { key(SegmentPalette.color(.ack), "referência, \(Challenge.seconds(reference.endedAt))") }
                 if case .verdict(let v) = outcome { key(v.passed ? Theme.pass : Theme.fail, "a sua, \(Challenge.seconds(v.endedAt))") }
             }
-            .font(.system(size: 10.5))
+            .font(.subheadline)
             .foregroundStyle(Theme.secondary)
         }
         .accessibilityElement(children: .ignore)
@@ -219,7 +216,7 @@ struct ChallengesInspector: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 LabelText("Laboratório")
-                Text("Desafios").font(.system(size: 20, weight: .bold))
+                Text("Desafios").font(Theme.panelTitle)
                 MarkdownText(text: """
                 Os testes de cada checkpoint olham uma peça de cada vez. Aqui é a pilha inteira, num cenário feito para doer: perdas em sequência, um leitor que quase nunca libera espaço, duas conexões disputando o mesmo servidor.
 

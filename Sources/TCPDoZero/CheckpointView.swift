@@ -103,7 +103,7 @@ private struct CheckpointHeader: View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(checkpoint.title).font(Theme.screenTitle).foregroundStyle(Theme.text)
                     Text(checkpoint.concept)
-                        .font(.system(size: 13))
+                        .font(.body)
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
                         .help(checkpoint.concept)
@@ -149,7 +149,7 @@ private struct SolutionSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 LabelText("Peça de referência")
-                Text(session.checkpoint.title).font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(session.checkpoint.title).font(.title2.weight(.semibold)).foregroundStyle(Theme.text)
             }
             ScrollView {
                 Text(CodePalette.attributed(session.checkpoint.solution, size: 12.5 * scale))
@@ -165,20 +165,15 @@ private struct SolutionSheet: View {
                     NSPasteboard.general.setString(session.checkpoint.solution, forType: .string)
                 } label: { Label("Copiar", systemImage: "doc.on.doc") }
                 Spacer()
-                ActionBar {
-                    Button("Fechar") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                    Button("Carregar no editor") {
-                        session.loadSolution()
-                        dismiss()
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(Theme.accent)
-                    .keyboardShortcut(.defaultAction)
-                    .help("Troca o seu código pela referência")
+                Button("Fechar") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Carregar no editor") {
+                    session.loadSolution()
+                    dismiss()
                 }
+                .keyboardShortcut(.defaultAction)
+                .help("Troca o seu código pela referência")
             }
-            .buttonStyle(.glass)
         }
         .padding(20)
         .frame(width: 680, height: 560)

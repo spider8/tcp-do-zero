@@ -33,7 +33,7 @@ struct TapeView: View {
                     HStack(spacing: 10) {
                         LabelText("sua peça").frame(width: Self.labelWidth, alignment: .leading)
                         Text("a peça lançou uma exceção neste passo")
-                            .font(.system(size: 11.5))
+                            .font(.callout)
                             .foregroundStyle(Theme.fail)
                             .frame(height: TapeCellView.size)
                     }
@@ -172,7 +172,7 @@ struct TapeView: View {
                 }
             }
         }
-        .font(.system(size: 11))
+        .font(.subheadline)
     }
 
     private func legend(_ cell: TapeCell, _ text: String) -> some View {
@@ -189,7 +189,7 @@ struct TapeView: View {
         return HStack(spacing: 4) {
             Text(name).foregroundStyle(Theme.secondary)
             Text(mine.description)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(.subheadline.weight(.semibold).monospaced())
                 .foregroundStyle(wrong ? Theme.fail : Theme.text)
             if wrong, let expected {
                 Text("(referência: \(expected.description))").foregroundStyle(Theme.secondary)
@@ -226,7 +226,7 @@ private struct TapeCellView: View {
             Color.clear.frame(width: size, height: size)
         case .end:
             Image(systemName: "flag.checkered")
-                .font(.system(size: 10))
+                .font(.caption)
                 .foregroundStyle(SegmentPalette.color(.fin))
                 .frame(width: size, height: size)
                 .help("O fluxo acaba aqui")
@@ -239,7 +239,7 @@ private struct TapeCellView: View {
         let shape = RoundedRectangle(cornerRadius: size * 0.18, style: .continuous)
         let style = self.style
         return Text(character.map(String.init) ?? "")
-            .font(.system(size: 12, weight: .medium, design: .monospaced))
+            .font(.callout.weight(.medium).monospaced())
             .foregroundStyle(Theme.text)
             .frame(width: size, height: size)
             .background {

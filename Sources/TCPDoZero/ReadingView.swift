@@ -43,7 +43,7 @@ struct ReadingView: View {
             }
             .frame(height: 20)
             Text(reading.title)
-                .font(.system(size: 32 * scale, weight: .bold))
+                .font(Theme.display(scale))
                 .tracking(-0.4)
                 .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -67,7 +67,7 @@ struct ReadingView: View {
                 Button { app.route = .reading(next.id) } label: {
                     Label("Próximo capítulo: \(next.title)", systemImage: "arrow.right")
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
                 .controlSize(.large)
             } else if let first = app.book.checkpoints.first {
                 Text("Fim dos Fundamentos. Agora é escrever a pilha, começando pela fila de bytes.")
@@ -76,7 +76,7 @@ struct ReadingView: View {
                 Button { app.route = .checkpoint(first.id) } label: {
                     Label("Começar a pilha: \(first.title)", systemImage: "chevron.left.forwardslash.chevron.right")
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderedProminent)
                 .controlSize(.large)
             }
         }
@@ -142,7 +142,7 @@ struct ReadingInspector: View {
             .padding(.vertical, 4)
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(selected ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(selected ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

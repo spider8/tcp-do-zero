@@ -70,6 +70,8 @@ enum Theme {
     static let panelRaised = Color.adaptive(dark: 0x2A2A2D, light: 0xF2F2F7)
     static let cardRadius: CGFloat = 14
     static let innerRadius: CGFloat = 10
+    /// Linhas selecionadas, etiquetas e barras: o menor canto do app.
+    static let rowRadius: CGFloat = 6
     /// Fundos que podem cair no painel translúcido: um véu, e não uma cor opaca.
     static let fill = Color(nsColor: .veil(0.05, highContrast: 0.1))
     static let selection = Color(nsColor: .veil(0.09, highContrast: 0.18))
@@ -82,6 +84,10 @@ enum Theme {
     static let track = Color.adaptive(dark: 0x232325, light: 0xE3E3E8, darkHC: 0x101012, lightHC: 0xC7C7CC)
 
     static let screenTitle = Font.title.bold()
+    /// O título de um capítulo e o das Boas-vindas.
+    static func display(_ scale: CGFloat = 1) -> Font { .system(size: 32 * scale, weight: .bold) }
+    /// O título no alto do painel da direita.
+    static let panelTitle = Font.system(size: 20, weight: .bold)
     /// O menor corpo de texto do app: 10 pt é o mínimo do macOS.
     static let minimumSize: CGFloat = 10
 
@@ -175,7 +181,7 @@ struct ScreenHeader<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Theme.screenTitle).foregroundStyle(Theme.text)
                 Text(subtitle)
-                    .font(.system(size: 13))
+                    .font(.body)
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(3)
                     .help(subtitle)
@@ -195,7 +201,7 @@ extension View {
 
     /// O palco azul-noite da rede. Fica escuro nas duas aparências, e o que está dentro dele
     /// resolve as cores do tema como no modo escuro.
-    func stage(radius: CGFloat = 18) -> some View {
+    func stage(radius: CGFloat = Theme.cardRadius) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return environment(\.colorScheme, .dark)
             .background { StageBackground() }
@@ -270,7 +276,7 @@ struct Pill: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .bold)) }
+            if let symbol { Image(systemName: symbol).font(.caption.bold()) }
             Text(text)
         }
         .font(.subheadline.weight(.semibold))
@@ -278,6 +284,33 @@ struct Pill: View {
         .padding(.horizontal, 9)
         .frame(height: 20)
         .background(color.opacity(0.16), in: .capsule)
+    }
+}
+
+/// Tela ou painel sem conteúdo ainda: símbolo, uma linha de título e até três de explicação.
+struct EmptyState: View {
+    let symbol: String
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 28))
+                .foregroundStyle(Theme.tertiary)
+                .padding(.bottom, 6)
+                .accessibilityHidden(true)
+            Text(title).font(.body.weight(.semibold)).foregroundStyle(Theme.text)
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(Theme.secondary)
+                .multilineTextAlignment(.center)
+                .lineSpacing(2)
+                .frame(maxWidth: 300)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 

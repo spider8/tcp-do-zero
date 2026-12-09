@@ -68,13 +68,13 @@ struct PiecesNote: View {
                 Text("Você ainda não escreveu nenhuma peça: a rede roda toda com a referência.")
             } else {
                 let names = Text(mine.flatMap(\.pieces).joined(separator: ", "))
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.callout.monospaced())
                     .foregroundStyle(Theme.text)
                 Text("Suas: \(names). O resto é a referência.").foregroundStyle(Theme.secondary)
             }
             Spacer(minLength: 0)
         }
-        .font(.system(size: 12))
+        .font(.callout)
         .lineLimit(1)
     }
 }
@@ -93,21 +93,21 @@ struct Narration: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(lab.loading ? "Rodando a simulação…" : text?.title ?? " ")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.headline)
                 Text(text?.detail ?? " ")
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
             Text("t = " + Numbers.ms(lab.clock))
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.callout.weight(.semibold).monospaced())
                 .monospacedDigit()
                 .accessibilityLabel("tempo \(Numbers.ms(lab.clock))")
         }
         .padding(.horizontal, 14)
         .frame(height: 58)
-        .card(radius: Theme.innerRadius)
+        .card()
         .accessibilityElement(children: .combine)
     }
 
@@ -148,7 +148,7 @@ struct PlayerBar: View {
                 .fixedSize()
                 .help("Velocidade da reprodução")
                 Text(lab.ready ? "passo \(lab.step + 1) de \(lab.stepCount)" : "carregando…")
-                    .font(.system(size: 11.5))
+                    .font(.callout)
                     .monospacedDigit()
                     .foregroundStyle(Theme.secondary)
             }
@@ -200,7 +200,7 @@ private struct EventList: View {
                 Spacer()
                 if let sim = lab.simulation {
                     Text("\(Numbers.integer(sim.events.count)) eventos · \(Numbers.ms(sim.endedAt))")
-                        .font(.system(size: 11))
+                        .font(.subheadline)
                         .foregroundStyle(Theme.secondary)
                         .monospacedDigit()
                 }
@@ -254,21 +254,21 @@ private struct EventRow: View {
         let tag = EventTag(event: event, simulation: simulation)
         HStack(spacing: 12) {
             Text(Numbers.ms(event.t))
-                .font(.system(size: 11, design: .monospaced))
+                .font(.subheadline.monospaced())
                 .foregroundStyle(ink(Theme.secondary))
                 .frame(width: 72, alignment: .trailing)
             Text(text.route)
-                .font(.system(size: 11.5))
+                .font(.callout)
                 .foregroundStyle(ink(Theme.secondary))
                 .lineLimit(1)
                 .frame(width: 150, alignment: .leading)
             Text(tag.text)
-                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                .font(.caption.bold().monospaced())
                 .foregroundStyle(ink(tag.color))
                 .lineLimit(1)
                 .frame(width: 84, alignment: .leading)
             Text(text.title)
-                .font(.system(size: 12))
+                .font(.callout)
                 .foregroundStyle(ink(event.ignored == true ? Theme.secondary : Theme.text))
                 .lineLimit(1)
             Spacer(minLength: 0)
@@ -287,9 +287,9 @@ struct ProblemBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("A simulação não rodou", systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(Theme.fail)
-            Text(message).font(.system(size: 12)).foregroundStyle(Theme.secondary).textSelection(.enabled)
+            Text(message).font(.callout).foregroundStyle(Theme.secondary).textSelection(.enabled)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

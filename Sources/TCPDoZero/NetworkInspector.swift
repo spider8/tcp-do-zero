@@ -15,7 +15,7 @@ struct NetworkInspector: View {
                     VStack(alignment: .leading, spacing: 6) {
                         LabelText("Quadro")
                         Text("Este passo não põe nada no fio.")
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .foregroundStyle(Theme.secondary)
                     }
                 }
@@ -24,8 +24,7 @@ struct NetworkInspector: View {
                 }
                 ConnectionsSection()
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
@@ -44,7 +43,6 @@ private struct FrameSection: View {
                 Spacer()
                 if lab.pickedFrame != nil {
                     Button("Voltar ao passo") { lab.pickedFrame = nil }
-                        .buttonStyle(.glass)
                         .controlSize(.small)
                 }
             }
@@ -100,7 +98,7 @@ private struct FrameSection: View {
                         ForEach(["SYN", "ACK", "FIN", "RST"], id: \.self) { flag in
                             let on = tcp.flags.contains(flag)
                             Text(flag)
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .font(.caption.bold().monospaced())
                                 .foregroundStyle(on ? Theme.text : Theme.secondary)
                                 .padding(.horizontal, 7)
                                 .frame(height: 20)
@@ -111,12 +109,12 @@ private struct FrameSection: View {
                     }
                     if tcp.retransmit {
                         Label("Retransmissão: o mesmo trecho já tinha saído antes.", systemImage: "arrow.clockwise")
-                            .font(.system(size: 11.5))
+                            .font(.callout)
                             .foregroundStyle(SegmentPalette.retransmit)
                     }
                     if !tcp.preview.isEmpty {
                         Text("“\(tcp.preview)…”")
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(.subheadline.monospaced())
                             .foregroundStyle(Theme.secondary)
                             .lineLimit(2)
                     }
@@ -151,12 +149,12 @@ private struct Layers: View {
 
     private func layer(_ name: String, _ bytes: Int) -> some View {
         VStack(spacing: 2) {
-            Text(name).font(.system(size: 11, weight: .semibold))
-            Text("\(Numbers.integer(bytes)) B").font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.secondary)
+            Text(name).font(.subheadline.weight(.semibold))
+            Text("\(Numbers.integer(bytes)) B").font(.caption.monospaced()).foregroundStyle(Theme.secondary)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 38)
-        .card(radius: 7)
+        .card(radius: Theme.rowRadius)
         .accessibilityElement(children: .combine)
     }
 }
@@ -180,8 +178,8 @@ private struct FieldRows: View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
             ForEach(rows, id: \.0) { name, value in
                 GridRow {
-                    Text(name).font(.system(size: 11.5)).foregroundStyle(Theme.secondary)
-                    Text(value).font(.system(size: 11.5, design: .monospaced)).textSelection(.enabled)
+                    Text(name).font(.callout).foregroundStyle(Theme.secondary)
+                    Text(value).font(.subheadline.monospaced()).textSelection(.enabled)
                 }
             }
         }
@@ -206,10 +204,10 @@ private struct RouteTable: View {
                         Text(route.nextHop ?? "direto").foregroundStyle(Theme.secondary)
                         Spacer(minLength: 0)
                     }
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.subheadline.monospaced())
                     .padding(.horizontal, 8)
                     .frame(height: 22)
-                    .background(name == chosen ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(name == chosen ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
                     .overlay(alignment: .leading) {
                         if name == chosen { Capsule().fill(Theme.link).frame(width: 3, height: 12).offset(x: -1) }
                     }
@@ -218,7 +216,7 @@ private struct RouteTable: View {
                 }
             }
             Text("Na ordem em que foram cadastradas. Ganha o prefixo mais longo, não a primeira que casa.")
-                .font(.system(size: 11))
+                .font(.subheadline)
                 .foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -232,7 +230,7 @@ private struct ConnectionsSection: View {
         VStack(alignment: .leading, spacing: 10) {
             LabelText("Conexões")
             if lab.connections.isEmpty {
-                Text("Nenhuma conexão aberta ainda.").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                Text("Nenhuma conexão aberta ainda.").font(.callout).foregroundStyle(Theme.secondary)
             }
             ForEach(lab.connections, id: \.local) { conn in
                 ConnectionCard(conn: conn, clock: lab.clock, senderMine: lab.isMine("TCPSender"), receiverMine: lab.isMine("TCPReceiver"))
@@ -251,13 +249,13 @@ private struct ConnectionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text(conn.node).font(.system(size: 13, weight: .bold))
-                Text(conn.role == "client" ? "cliente" : "servidor").font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                Text(conn.node).font(.headline)
+                Text(conn.role == "client" ? "cliente" : "servidor").font(.subheadline).foregroundStyle(Theme.secondary)
                 Spacer()
                 Pill(text: conn.state, color: stateColor)
             }
             Text("\(conn.local) ↔ \(conn.remote)")
-                .font(.system(size: 10.5, design: .monospaced))
+                .font(.caption.monospaced())
                 .foregroundStyle(Theme.secondary)
             HStack(alignment: .top, spacing: 16) {
                 column("Emissor", mine: senderMine, [
@@ -283,7 +281,7 @@ private struct ConnectionCard: View {
             HStack(spacing: 6) {
                 LabelText(title)
                 Text(mine ? "sua" : "referência")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(mine ? Theme.link : Theme.secondary)
                     .help(mine ? "Roda a sua peça" : "Roda a peça de referência")
             }
@@ -291,9 +289,9 @@ private struct ConnectionCard: View {
                 HStack(spacing: 6) {
                     Text(name).foregroundStyle(Theme.secondary)
                     Spacer(minLength: 4)
-                    Text(value).font(.system(size: 11, design: .monospaced)).lineLimit(1).fixedSize()
+                    Text(value).font(.subheadline.monospaced()).lineLimit(1).fixedSize()
                 }
-                .font(.system(size: 11))
+                .font(.subheadline)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -27,7 +27,7 @@ struct CheckpointInspector: View {
                         if panel == .reading {
                             VStack(alignment: .leading, spacing: 10) {
                                 LabelText("Checkpoint \(checkpoint.number)")
-                                Text(reading.title).font(.system(size: 20, weight: .bold))
+                                Text(reading.title).font(Theme.panelTitle)
                                 MarkdownText(text: reading.text, size: 13.5)
                                 RulesBox(rules: reading.rules)
                             }
@@ -60,7 +60,7 @@ struct CheckpointInspector: View {
                 LabelText("O seu arquivo define")
                 FlowChips(items: checkpoint.pieces)
                 Text("O resto da pilha nos testes é a referência: só as suas peças entram no lugar.")
-                    .font(.system(size: 11.5))
+                    .font(.callout)
                     .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -88,17 +88,15 @@ struct CheckpointInspector: View {
                     Button { withAnimation(motion) { session.showNextHint() } } label: {
                         Label(shown == 0 ? "Mostrar uma dica" : "Mais uma dica", systemImage: "lightbulb")
                     }
-                    .buttonStyle(.glass)
-                    Text("\(shown + 1) de \(hints.count)").font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                    Text("\(shown + 1) de \(hints.count)").font(.subheadline).foregroundStyle(Theme.secondary)
                 } else {
                     Button { session.requestSolution() } label: { Label("Ver a solução", systemImage: "eye") }
-                        .buttonStyle(.glass)
                 }
                 Spacer()
                 if shown > 0 {
                     Button("Esconder as dicas") { withAnimation(motion) { session.hideHints() } }
                         .buttonStyle(.link)
-                        .font(.system(size: 12))
+                        .font(.callout)
                 }
             }
             .controlSize(.small)
@@ -117,11 +115,11 @@ private struct FlowChips: View {
         HStack(spacing: 6) {
             ForEach(items, id: \.self) { item in
                 Text(item)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.callout.monospaced())
                     .foregroundStyle(TokenPalette.type)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Theme.inlineCode, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(Theme.inlineCode, in: RoundedRectangle(cornerRadius: Theme.rowRadius, style: .continuous))
             }
         }
     }

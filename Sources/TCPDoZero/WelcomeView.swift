@@ -9,22 +9,22 @@ struct WelcomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("TCP do zero").font(.system(size: 34, weight: .bold)).foregroundStyle(Theme.text)
+                    Text("TCP do zero").font(Theme.display()).tracking(-0.4).foregroundStyle(Theme.text)
                     Text("do byte ao roteador, numa rede de bolso")
-                        .font(.system(size: 16))
+                        .font(.title3)
                         .foregroundStyle(Theme.secondary)
                 }
                 StackMap()
                 StatusLegend()
                 Label("Não tem checkpoint 4. No CS 144 ele mede a internet de verdade, e aqui a rede é simulada; a numeração segue a do curso.",
                       systemImage: "info.circle")
-                    .font(.system(size: 11.5))
+                    .font(.callout)
                     .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 shortcuts
             }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 22)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
             .frame(maxWidth: 1000, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -89,10 +89,10 @@ private struct StackMap: View {
         let mine = app.book.checkpoints.filter { app.status($0) == .mine }.count
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Mapa da sua pilha").font(.system(size: 15, weight: .bold)).foregroundStyle(Stage.text)
+                Text("Mapa da sua pilha").font(.title3.bold()).foregroundStyle(Stage.text)
                 Spacer()
                 Text("\(mine) de \(app.book.checkpoints.count) peças são suas")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(mine > 0 ? Theme.pass : Theme.secondary)
             }
             HStack(alignment: .top, spacing: 16) {
@@ -122,7 +122,7 @@ private struct StackMap: View {
                     Spacer(minLength: 8)
                     LabelText("Fios", color: Stage.muted)
                     Text("LAN 10.0.0.0/24 · hub · 1 ms\nr1 ↔ web · 20 ms\nr1 ↔ provedor · 20 ms")
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.subheadline.monospaced())
                         .foregroundStyle(Stage.address)
                         .lineSpacing(3)
                 }
@@ -146,16 +146,16 @@ private struct AppLayer: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Aplicação").font(.system(size: 13, weight: .semibold)).foregroundStyle(Stage.text)
-                Text("lê e escreve bytes").font(.system(size: 11)).foregroundStyle(Stage.muted)
+                Text("Aplicação").font(.body.weight(.semibold)).foregroundStyle(Stage.text)
+                Text("lê e escreve bytes").font(.subheadline).foregroundStyle(Stage.muted)
             }
             Spacer()
-            Text("do app").font(.system(size: 10, weight: .semibold)).foregroundStyle(Stage.muted)
+            Text("do app").font(.caption.weight(.semibold)).foregroundStyle(Stage.muted)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(Stage.node.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Stage.nodeBorder.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .background(Stage.node.opacity(0.6), in: RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous).strokeBorder(Stage.nodeBorder.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
     }
 }
 
@@ -169,8 +169,8 @@ private struct LayerButton: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(checkpoint.title).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(Stage.text)
-                    Text("\(checkpoint.role) · checkpoint \(checkpoint.number)").font(.system(size: 11)).foregroundStyle(Stage.muted)
+                    Text(checkpoint.title).font(.body.weight(.semibold).monospaced()).foregroundStyle(Stage.text)
+                    Text("\(checkpoint.role) · checkpoint \(checkpoint.number)").font(.subheadline).foregroundStyle(Stage.muted)
                 }
                 .lineLimit(1)
                 Spacer(minLength: 6)
@@ -179,9 +179,9 @@ private struct LayerButton: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Stage.node, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Stage.node, in: RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous)
                     .strokeBorder(selected ? Theme.link : Stage.nodeBorder, lineWidth: selected ? 2 : 1)
             )
             .contentShape(Rectangle())
@@ -228,7 +228,7 @@ struct StatusBadge: View {
         case .reference: ("referência", Theme.secondary)
         }
         Text(text)
-            .font(.system(size: 10, weight: .bold))
+            .font(.caption.bold())
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .frame(height: 18)
@@ -253,28 +253,28 @@ private struct RouteTableMini: View {
                 }
             }
         }
-        .font(.system(size: 11, design: .monospaced))
+        .font(.subheadline.monospaced())
         .foregroundStyle(Stage.address)
         .padding(10)
-        .background(Stage.node.opacity(0.7), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(Stage.node.opacity(0.7), in: RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
     }
 }
 
 private struct StatusLegend: View {
     var body: some View {
-        HStack(alignment: .top, spacing: 18) {
-            item(.mine, "passou em todos os testes")
-            item(.building, "você começou; os testes ainda falham")
-            item(.reference, "a peça pronta do app, até você escrever a sua")
+        VStack(alignment: .leading, spacing: 6) {
+            item(.mine, "passa em todos os testes")
+            item(.building, "começada; algum teste ainda falha")
+            item(.reference, "a do app, até você escrever a sua")
         }
-        .font(.system(size: 11.5))
+        .font(.callout)
         .foregroundStyle(Theme.secondary)
     }
 
     private func item(_ status: AppModel.PieceStatus, _ text: String) -> some View {
         HStack(spacing: 6) {
             StatusBadge(status: status)
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            Text(text)
         }
     }
 }
@@ -290,12 +290,12 @@ private struct ShortcutCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(prominent ? Theme.pass : Theme.link)
                     .accessibilityHidden(true)
-                Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.text)
+                Text(title).font(.body.weight(.semibold)).foregroundStyle(Theme.text)
                 Text(text)
-                    .font(.system(size: 12))
+                    .font(.callout)
                     .foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -327,13 +327,13 @@ struct WelcomeInspector: View {
                 VStack(alignment: .leading, spacing: 14) {
                     LabelText("Peça selecionada")
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(checkpoint.title).font(.system(size: 20, weight: .bold, design: .monospaced)).foregroundStyle(Theme.text)
+                        Text(checkpoint.title).font(Theme.panelTitle.monospaced()).foregroundStyle(Theme.text)
                         Text("Checkpoint \(checkpoint.number) · \(checkpoint.role)")
-                            .font(.system(size: 12))
+                            .font(.callout)
                             .foregroundStyle(Theme.secondary)
                         if checkpoint.pieces != [checkpoint.title] {
                             Text("Você escreve \(checkpoint.pieces.joined(separator: ", "))")
-                                .font(.system(size: 11.5, design: .monospaced))
+                                .font(.subheadline.monospaced())
                                 .foregroundStyle(Theme.secondary)
                         }
                     }
@@ -346,7 +346,7 @@ struct WelcomeInspector: View {
                             Label("Fundamentos: \(chapter.title)", systemImage: "book")
                         }
                         .buttonStyle(.link)
-                        .font(.system(size: 12))
+                        .font(.callout)
                         .help("Abrir o capítulo dos Fundamentos que explica esta peça")
                     }
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
@@ -358,14 +358,13 @@ struct WelcomeInspector: View {
                             StatusBadge(status: status)
                         }
                     }
-                    .font(.system(size: 12))
+                    .font(.callout)
                     VStack(alignment: .leading, spacing: 8) {
                         Button { app.route = .checkpoint(checkpoint.id) } label: {
                             Label(status == .reference ? "Começar esta peça" : "Abrir o checkpoint", systemImage: "chevron.left.forwardslash.chevron.right")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.glassProminent)
-                        .tint(Theme.accent)
+                        .buttonStyle(.borderedProminent)
                         Button {
                             if status != .reference { lab.myPieces = true }
                             app.route = .network
@@ -373,7 +372,6 @@ struct WelcomeInspector: View {
                             Label("Ver na rede de bolso", systemImage: "point.3.connected.trianglepath.dotted")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.glass)
                     }
                     .controlSize(.large)
                 }
