@@ -106,7 +106,7 @@ private struct SenderState: View {
     var body: some View {
         let moment = trace.moment(atStep: lab.step)
         HStack(alignment: .top, spacing: 12) {
-            WindowCard(trace: trace, moment: moment, step: lab.step, clock: lab.clock)
+            WindowCard(trace: trace, moment: moment, step: lab.step)
             metrics(moment)
                 .frame(width: 300)
         }
@@ -161,7 +161,6 @@ private struct WindowCard: View {
     let trace: SenderTrace
     let moment: SenderTrace.Moment
     let step: Int
-    let clock: Int
 
     private static let acked = Color(hex: 0x2F9E6A)
     private static let flying = Theme.accent
@@ -183,7 +182,7 @@ private struct WindowCard: View {
                 }
                 GridRow {
                     key(SegmentPalette.color(.ack), "cabem na janela \(Numbers.integer(room))", dashed: true)
-                    if lostCount > 0 { key(Theme.fail, "perdido, sem ninguém saber", dashed: true) }
+                    if !lost.isEmpty { key(Theme.fail, "perdido, sem ninguém saber", dashed: true) }
                 }
             }
             .font(.system(size: 11.5))
@@ -207,8 +206,6 @@ private struct WindowCard: View {
     private var lost: [SenderTrace.Message] {
         moment.outstanding.filter { $0.fate == .lost && $0.endStep <= step }
     }
-
-    private var lostCount: Int { lost.count }
 
     private var bar: some View {
         GeometryReader { geo in
