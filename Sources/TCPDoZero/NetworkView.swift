@@ -16,7 +16,7 @@ struct NetworkView: View {
                 Narration()
                 TopologyView()
                     .frame(height: 360)
-                    .overlay(alignment: .bottom) { PlayerBar().padding(.bottom, 12) }
+                    .overlay(alignment: .bottom) { PlayerBar().padding(.bottom, 12).environment(\.colorScheme, .dark) }
                 EventList()
             }
         }

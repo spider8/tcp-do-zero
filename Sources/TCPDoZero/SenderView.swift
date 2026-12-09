@@ -56,7 +56,7 @@ struct SenderView: View {
         .padding(.top, 14)
         .frame(height: 420)
         .stage()
-        .overlay(alignment: .bottom) { PlayerBar().padding(.bottom, 12) }
+        .overlay(alignment: .bottom) { PlayerBar().padding(.bottom, 12).environment(\.colorScheme, .dark) }
     }
 
     private var clientPicker: some View {

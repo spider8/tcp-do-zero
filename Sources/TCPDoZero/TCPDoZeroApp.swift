@@ -7,6 +7,18 @@ struct TCPDoZeroApp: App {
     @AppStorage("textScale") private var textScale = 1.0
     @AppStorage("showInspector") private var showInspector = true
 
+    init() {
+        // `-appearance light`, `dark`, `light-hc` ou `dark-hc` na linha de comando, para conferir
+        // as telas em cada aparência sem mexer nos Ajustes do Sistema. Sem ele, segue o sistema.
+        let names: [String: NSAppearance.Name] = [
+            "light": .aqua, "dark": .darkAqua,
+            "light-hc": .accessibilityHighContrastAqua, "dark-hc": .accessibilityHighContrastDarkAqua,
+        ]
+        if let key = UserDefaults.standard.string(forKey: "appearance"), let name = names[key] {
+            NSApplication.shared.appearance = NSAppearance(named: name)
+        }
+    }
+
     var body: some Scene {
         // Com id fixo, a janela salva continua reconhecível depois de uma atualização. Sem ele o
         // identificador sai do tipo da view, muda a cada modificador novo, e o macOS "restaura"
@@ -16,7 +28,6 @@ struct TCPDoZeroApp: App {
                 .environment(app)
                 .environment(app.lab)
                 .environment(\.textScale, textScale)
-                .preferredColorScheme(.dark)
                 .frame(minWidth: 1100, minHeight: 680)
         }
         .defaultSize(width: 1440, height: 900)

@@ -62,8 +62,9 @@ private func playback(_ scenario: String) async throws -> Playback {
     #expect(texts.first { $0.title.hasPrefix("ana pergunta") }?.route == "ana → todos da LAN")
     #expect(texts.contains { $0.title == "r1 responde: 10.0.0.1 está em 02:00:00:00:00:01" })
     // O pedido é para todos; a resposta passa pelo hub mas é só para ana.
-    #expect(!texts.contains { $0.title == "bia ignora ARP ?" })
-    #expect(texts.contains { $0.title == "bia ignora ARP" })
+    #expect(!texts.contains { $0.title == "bia ignora pedido ARP" })
+    #expect(texts.contains { $0.title == "bia ignora resposta ARP" })
+    #expect(texts.contains { $0.title == "pedido ARP chega a r1" })
     #expect(texts.contains { $0.title == "DATA 1001 se perde" })
     #expect(texts.contains { $0.title == "ana reenvia DATA 1001 ↻" })
     #expect(texts.contains { $0.detail.hasPrefix("A rota mais específica é 192.168.7.0/24: sai pela eth1") })

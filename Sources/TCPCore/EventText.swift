@@ -49,6 +49,12 @@ extension Frame {
         return tcp.retransmit ? base + " ↻" : base
     }
 
+    /// Como o quadro aparece numa frase: "pedido ARP chega a bia", e não "ARP ? chega a bia".
+    public var phraseName: String {
+        if let arp { return arp.isRequest ? "pedido ARP" : "resposta ARP" }
+        return label
+    }
+
     /// O tipo do quadro em uma palavra, para a lista de eventos: "ARP", "SYN+ACK", "dados".
     /// Um segmento de dados também leva a flag ACK, mas o que importa nele são os dados.
     public var kindName: String {
@@ -144,11 +150,11 @@ extension Simulation {
         let node = event.node ?? ""
         let route = "em \(node)"
         if event.ignored == true {
-            return EventText(route: route, title: "\(node) ignora \(frame.label)",
+            return EventText(route: route, title: "\(node) ignora \(frame.phraseName)",
                              detail: "O quadro é para \(frame.dst), não para a interface de \(node).")
         }
         guard let expected = event.expectedRoute else {
-            return EventText(route: route, title: "\(frame.label) chega a \(node)", detail: "")
+            return EventText(route: route, title: "\(frame.phraseName) chega a \(node)", detail: "")
         }
         let detail: String
         if let drop = expected.drop {
@@ -157,7 +163,7 @@ extension Simulation {
             let iface = expected.iface.flatMap { topology.iface($0, of: node)?.name } ?? "?"
             detail = "A rota mais específica é \(expected.route ?? "?"): sai pela \(iface), próximo salto \(expected.nextHop ?? "?")."
         }
-        return EventText(route: route, title: "\(frame.label) chega a \(node)", detail: detail)
+        return EventText(route: route, title: "\(frame.phraseName) chega a \(node)", detail: detail)
     }
 
     /// Número em pt-BR: 64.000.
