@@ -4,60 +4,71 @@ import TCPCore
 /// O palco: os nós da rede de bolso, os enlaces e os quadros no fio no passo atual.
 struct TopologyView: View {
     @Environment(NetworkLab.self) private var lab
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
             let layout = StageLayout(size: geo.size)
+            let topology = lab.simulation?.topology
+            let labels = layout.wireLabels(topology)
             ZStack(alignment: .topLeading) {
-                Wires(layout: layout, topology: lab.simulation?.topology)
-                Internet().position(layout.internet)
+                Wires(layout: layout, labels: labels)
+                Internet(address: topology?.routes.first { $0.length == 0 }?.nextHop)
+                    .position(layout.internet)
                 ForEach(StageLayout.nodeNames, id: \.self) { name in
-                    NodeCard(name: name, node: lab.simulation?.topology.node(name), status: status(of: name), active: lab.event?.node == name)
+                    let node = topology?.node(name)
+                    NodeCard(name: name, node: node, status: status(of: name, node: node), active: lab.event?.node == name)
                         .position(layout.point(name))
                 }
-                ForEach(placed(layout)) { item in
-                    PacketChip(packet: item.packet, frame: lab.simulation?.frames[item.packet.flight.frame], picked: lab.pickedFrame == item.packet.flight.frame) {
+                ForEach(placed(layout, labels: labels)) { item in
+                    PacketChip(packet: item.packet, frame: item.frame, picked: lab.pickedFrame == item.packet.flight.frame) {
                         lab.pickedFrame = item.packet.flight.frame
                     }
                     .position(item.point)
                     .transition(.opacity.combined(with: .scale(scale: 0.6)))
                 }
             }
-            .animation(.easeInOut(duration: 0.45), value: lab.step)
+            .opacity(lab.loading ? 0.4 : 1)
+            .animation(reduceMotion ? nil : .easeInOut(duration: lab.stepAnimationDuration), value: lab.step)
+        }
+        .overlay {
+            if lab.loading { ProgressView("Rodando a simulação…") }
         }
         .stage()
     }
 
-    /// O que aparece embaixo do endereço: o estado da conexão do nó, ou o papel dele.
-    private func status(of name: String) -> String {
-        if name == "r1" { return "roteador · 3 interfaces" }
+    /// O que aparece embaixo do endereço: o papel do roteador, ou o estado das conexões do nó.
+    private func status(of name: String, node: Topology.Node?) -> String? {
+        if let node, node.kind == "router" { return "roteador · \(node.ifaces.count) interfaces" }
         let states = lab.connections.filter { $0.node == name }.map(\.state)
-        return states.isEmpty ? "—" : states.joined(separator: " · ")
+        return states.isEmpty ? nil : states.joined(separator: " · ")
     }
 
     private struct Placed: Identifiable {
         let packet: Playback.Packet
+        let frame: Frame?
         let point: CGPoint
         var id: Int { packet.id }
     }
 
-    /// Quadros no mesmo ponto (três segmentos saindo juntos) ficam empilhados, não sobrepostos.
-    /// As cópias de um quadro que o hub ainda não separou aparecem uma vez só.
-    private func placed(_ layout: StageLayout) -> [Placed] {
-        var taken: [CGPoint] = []
+    /// Cada quadro no fio, num lugar em que dá para ler: sem cobrir um cartão, o rótulo de um
+    /// enlace ou outro quadro. As cópias de um quadro que o hub ainda não separou aparecem uma
+    /// vez só.
+    private func placed(_ layout: StageLayout, labels: [StageLayout.WireLabel]) -> [Placed] {
+        var taken = layout.obstacles(labels: labels)
         var copies: [(frame: Int, at: CGPoint)] = []
         return lab.packets.compactMap { packet in
+            let id = packet.flight.frame
             let origin = layout.position(of: packet.flight, at: packet.progress)
-            if copies.contains(where: { $0.frame == packet.flight.frame && hypot($0.at.x - origin.x, $0.at.y - origin.y) < 1 }) {
+            if copies.contains(where: { $0.frame == id && hypot($0.at.x - origin.x, $0.at.y - origin.y) < 1 }) {
                 return nil
             }
-            copies.append((packet.flight.frame, origin))
-            var point = origin
-            while taken.contains(where: { abs($0.x - point.x) < 30 && abs($0.y - point.y) < 16 }) {
-                point.y += 20
-            }
-            taken.append(point)
-            return Placed(packet: packet, point: point)
+            copies.append((id, origin))
+            let frame = lab.simulation?.frames[id]
+            let size = FrameChip.size(text: frame?.label ?? "?", lost: packet.vanishing)
+            let spot = layout.freeSpot(for: size, near: origin, avoiding: taken)
+            taken.append(spot)
+            return Placed(packet: packet, frame: frame, point: CGPoint(x: spot.midX, y: spot.midY))
         }
     }
 }
@@ -66,6 +77,17 @@ struct TopologyView: View {
 struct StageLayout {
     static let nodeNames = ["ana", "bia", "r1", "web"]
     static let cardSize = CGSize(width: 164, height: 66)
+    static let internetSize = CGSize(width: 180, height: 52)
+    static let wireLabelSize: CGFloat = 10
+    /// A barra de reprodução flutua sobre esta faixa de baixo do palco.
+    static let playerBarHeight: CGFloat = 60
+
+    struct WireLabel: Identifiable {
+        let link: String
+        let text: String
+        let point: CGPoint
+        var id: String { link }
+    }
 
     let size: CGSize
 
@@ -87,6 +109,59 @@ struct StageLayout {
     var hub: CGPoint { at(0.31, 0.43) }
     /// A ponta do enlace do provedor, onde ninguém responde.
     var internet: CGPoint { at(0.7, 0.72) }
+
+    /// O nome e o atraso de cada enlace, ao lado do cabo.
+    func wireLabels(_ topology: Topology?) -> [WireLabel] {
+        let r1 = point("r1"), web = point("web")
+        let spots = [
+            ("lan", CGPoint(x: hub.x, y: hub.y + 18)),
+            ("wan", CGPoint(x: (r1.x + web.x) / 2, y: web.y - 14)),
+            ("isp", CGPoint(x: (r1.x + internet.x) / 2 + 34, y: (r1.y + internet.y) / 2)),
+        ]
+        return spots.map { link, point in
+            let latency = topology?.links.first { $0.name == link }?.latency
+            return WireLabel(link: link, text: latency.map { "\(link) · \($0) ms" } ?? link, point: point)
+        }
+    }
+
+    /// O que um quadro não pode cobrir: os cartões, a nuvem do provedor e os rótulos dos enlaces.
+    func obstacles(labels: [WireLabel]) -> [CGRect] {
+        let cards = Self.nodeNames.map { CGRect(center: point($0), size: Self.cardSize) }
+        let texts = labels.map { label in
+            CGRect(center: label.point, size: CGSize(width: Self.textWidth(label.text, size: Self.wireLabelSize) + 4, height: 14))
+        }
+        return cards + [CGRect(center: internet, size: Self.internetSize)] + texts
+    }
+
+    /// O lugar livre mais perto de `origin` para um retângulo do tamanho dado, dentro do palco e
+    /// acima da barra de reprodução. Sem nenhum livre, fica em `origin` mesmo.
+    func freeSpot(for chip: CGSize, near origin: CGPoint, avoiding taken: [CGRect]) -> CGRect {
+        let bounds = CGRect(origin: .zero, size: size)
+            .insetBy(dx: 4, dy: 4)
+            .divided(atDistance: Self.playerBarHeight, from: .maxYEdge).remainder
+        let start = CGRect(center: origin, size: chip)
+        for nudge in Self.nudges {
+            let spot = start.offsetBy(dx: nudge.dx, dy: nudge.dy)
+            if bounds.contains(spot), !taken.contains(where: { $0.insetBy(dx: -2, dy: -2).intersects(spot) }) {
+                return spot
+            }
+        }
+        return start
+    }
+
+    /// Os deslocamentos que `freeSpot` tenta, do mais curto ao mais longo. Um rótulo é largo e
+    /// baixo, então quase sempre o mais curto é para cima ou para baixo: eles se empilham.
+    private static let nudges: [CGVector] = {
+        let all = stride(from: -120, through: 120, by: 6).flatMap { dx in
+            stride(from: -72, through: 72, by: 4).map { dy in CGVector(dx: dx, dy: dy) }
+        }
+        return all.sorted { hypot($0.dx, $0.dy) < hypot($1.dx, $1.dy) }
+    }()
+
+    /// Largura de um texto monoespaçado: cada caractere ocupa 0,6 do corpo.
+    static func textWidth(_ text: String, size: CGFloat) -> CGFloat {
+        CGFloat(text.count) * size * 0.6
+    }
 
     /// O caminho de um voo, do nó que mandou ao que recebe, passando pelo meio da LAN.
     func path(of flight: Playback.Flight) -> [CGPoint] {
@@ -123,12 +198,63 @@ struct StageLayout {
         }
         return points.first ?? .zero
     }
+}
 
+private extension CGRect {
+    init(center: CGPoint, size: CGSize) {
+        self.init(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+    }
+}
+
+private extension Stage {
+    static let hostTint = Color(hex: 0x86AEFF)
+    static let routerTint = Color(hex: 0x58D3C4)
+    static let serverTint = Color(hex: 0xF2B15C)
+}
+
+extension SegmentPalette {
+    /// A cor de um quadro: a da família dele, ou a de retransmissão quando o trecho já saiu antes.
+    static func color(for frame: Frame) -> Color {
+        frame.tcp?.retransmit == true ? retransmit : color(frame.tag)
+    }
+
+    /// Tinta do texto sobre as cores da paleta na versão escura.
+    static let ink = Color(hex: 0x0C1020)
+}
+
+/// O rótulo de um quadro na cor da família dele, o mesmo no palco e no painel. A paleta fica
+/// sempre na versão escura, a única em que a tinta escura passa de 4,5:1.
+struct FrameChip: View {
+    let text: String
+    let color: Color
+    var lost = false
+    var fontSize: CGFloat = 10.5
+
+    private static let spacing: CGFloat = 4
+
+    var body: some View {
+        HStack(spacing: Self.spacing) {
+            if lost { Image(systemName: "xmark").font(.system(size: Theme.minimumSize, weight: .heavy)) }
+            Text(text).font(.system(size: fontSize, weight: .bold, design: .monospaced))
+        }
+        .foregroundStyle(SegmentPalette.ink)
+        .padding(.horizontal, fontSize * 0.66)
+        .frame(height: fontSize * 1.9)
+        .background(color, in: .capsule)
+        .environment(\.colorScheme, .dark)
+    }
+
+    /// O tamanho que o rótulo ocupa, para o palco desviar dele sem medir a view.
+    static func size(text: String, lost: Bool, fontSize: CGFloat = 10.5) -> CGSize {
+        let icon = lost ? Theme.minimumSize + spacing + 2 : 0
+        let width = StageLayout.textWidth(text, size: fontSize) + fontSize * 1.32 + icon + 4
+        return CGSize(width: width, height: fontSize * 1.9)
+    }
 }
 
 private struct Wires: View {
     let layout: StageLayout
-    let topology: Topology?
+    let labels: [StageLayout.WireLabel]
 
     var body: some View {
         ZStack {
@@ -151,26 +277,21 @@ private struct Wires: View {
 
             Circle().fill(Stage.wire).frame(width: 9, height: 9).position(layout.hub)
 
-            wireLabel("lan", at: CGPoint(x: layout.hub.x, y: layout.hub.y + 18))
-            wireLabel("wan", at: CGPoint(x: (layout.point("r1").x + layout.point("web").x) / 2, y: layout.point("web").y - 14))
-            wireLabel("isp", at: CGPoint(x: (layout.point("r1").x + layout.internet.x) / 2 + 34, y: (layout.point("r1").y + layout.internet.y) / 2))
+            ForEach(labels) { label in
+                Text(label.text)
+                    .font(.system(size: StageLayout.wireLabelSize, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Stage.muted)
+                    .fixedSize()
+                    .position(label.point)
+            }
         }
-    }
-
-    private func wireLabel(_ link: String, at point: CGPoint) -> some View {
-        let latency = topology?.links.first { $0.name == link }?.latency
-        return Text(latency.map { "\(link) · \($0) ms" } ?? link)
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
-            .foregroundStyle(Stage.muted)
-            .fixedSize()
-            .position(point)
     }
 }
 
 private struct NodeCard: View {
     let name: String
     let node: Topology.Node?
-    let status: String
+    let status: String?
     let active: Bool
 
     var body: some View {
@@ -183,19 +304,29 @@ private struct NodeCard: View {
                 .font(.system(size: 10.5, design: .monospaced))
                 .foregroundStyle(Stage.address)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Text(status).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Stage.muted).lineLimit(1)
+                .minimumScaleFactor(Theme.minimumSize / 10.5)
+            Text(status ?? "—").font(.system(size: 10.5, weight: .medium)).foregroundStyle(Stage.muted).lineLimit(1)
         }
         .foregroundStyle(Stage.text)
         .padding(.horizontal, 11)
         .frame(width: StageLayout.cardSize.width, height: StageLayout.cardSize.height, alignment: .leading)
         .background(Stage.node, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
+            // A borda mais grossa marca o nó do passo também para quem não distingue a cor.
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(active ? Theme.link : Stage.nodeBorder, lineWidth: active ? 2 : 1)
+                .strokeBorder(active ? Theme.link : Stage.nodeBorder, lineWidth: active ? 2.5 : 1)
         )
         .shadow(color: active ? Theme.link.opacity(0.35) : .clear, radius: 10)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        var parts = [name]
+        if !address.isEmpty { parts.append(address) }
+        if let status { parts.append(status) }
+        if active { parts.append("age neste passo") }
+        return parts.joined(separator: ", ")
     }
 
     private var symbol: String {
@@ -208,27 +339,31 @@ private struct NodeCard: View {
 
     private var tint: Color {
         switch name {
-        case "r1": Color(hex: 0x58D3C4)
-        case "web": Color(hex: 0xF2B15C)
-        default: Color(hex: 0x86AEFF)
+        case "r1": Stage.routerTint
+        case "web": Stage.serverTint
+        default: Stage.hostTint
         }
     }
 
     private var address: String {
         guard let node else { return "" }
-        return name == "r1" ? node.ifaces.map(\.ip).prefix(2).joined(separator: " · ") : node.ifaces.first?.ip ?? ""
+        return node.kind == "router" ? node.ifaces.map(\.ip).prefix(2).joined(separator: " · ") : node.ifaces.first?.ip ?? ""
     }
 }
 
 private struct Internet: View {
+    let address: String?
+
     var body: some View {
         VStack(spacing: 3) {
             Image(systemName: "cloud").font(.system(size: 18)).foregroundStyle(Stage.muted)
             Text("provedor").font(.system(size: 11, weight: .semibold)).foregroundStyle(Stage.text)
-            Text("172.16.0.2 · ninguém responde").font(.system(size: 10, design: .monospaced)).foregroundStyle(Stage.muted)
+            Text([address, "ninguém responde"].compactMap { $0 }.joined(separator: " · "))
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(Stage.muted)
         }
         .fixedSize()
-        .opacity(0.8)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -240,25 +375,26 @@ private struct PacketChip: View {
 
     var body: some View {
         Button(action: pick) {
-            HStack(spacing: 4) {
-                if packet.vanishing { Image(systemName: "xmark").font(.system(size: 9, weight: .heavy)) }
-                Text(frame?.label ?? "?").font(.system(size: 10.5, weight: .bold, design: .monospaced))
-            }
-            .foregroundStyle(Color(hex: 0x0C1020))
-            .padding(.horizontal, 7)
-            .frame(height: 20)
-            .background(color, in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(picked ? 0.9 : 0), lineWidth: 2))
-            .opacity(packet.vanishing ? 0.85 : 1)
-            .fixedSize()
+            FrameChip(text: frame?.label ?? "?", color: color, lost: packet.vanishing)
+                .overlay(Capsule().strokeBorder(.white.opacity(picked ? 0.9 : 0), lineWidth: 2))
+                .fixedSize()
         }
         .buttonStyle(.plain)
         .help(packet.vanishing ? "Perdido no enlace \(packet.flight.link)" : "Mostrar no painel")
+        .accessibilityLabel(accessibilityText)
+        .accessibilityHint("Mostra o quadro no painel")
+        .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
     private var color: Color {
         if packet.vanishing { return SegmentPalette.lost }
-        if frame?.tcp?.retransmit == true { return SegmentPalette.retransmit }
-        return frame.map { SegmentPalette.color($0.tag) } ?? Theme.secondary
+        return frame.map(SegmentPalette.color(for:)) ?? Theme.secondary
+    }
+
+    private var accessibilityText: String {
+        var parts = [frame?.label ?? "Quadro", "de \(packet.flight.from) para \(packet.flight.to ?? "o provedor")"]
+        if frame?.tcp?.retransmit == true { parts.append("retransmissão") }
+        if packet.vanishing { parts.append("perdido no enlace \(packet.flight.link)") }
+        return parts.joined(separator: ", ")
     }
 }

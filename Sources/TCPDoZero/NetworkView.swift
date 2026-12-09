@@ -10,7 +10,7 @@ struct NetworkView: View {
         VStack(alignment: .leading, spacing: 14) {
             ScreenHeader(title: "Rede de bolso", subtitle: lab.scenario.summary) { LabControls() }
             if lab.myPieces { PiecesNote() }
-            if let problem = lab.problem {
+            if let problem = lab.problem, !lab.loading {
                 ProblemBox(message: problem)
             } else {
                 Narration()
@@ -63,7 +63,7 @@ struct PiecesNote: View {
     var body: some View {
         let mine = lab.started
         HStack(spacing: 8) {
-            Image(systemName: "person.crop.circle").foregroundStyle(Theme.link)
+            Image(systemName: "person.crop.circle").foregroundStyle(Theme.link).accessibilityHidden(true)
             if mine.isEmpty {
                 Text("Você ainda não escreveu nenhuma peça: a rede roda toda com a referência.")
             } else {
@@ -84,14 +84,17 @@ struct Narration: View {
     @Environment(NetworkLab.self) private var lab
 
     var body: some View {
+        let text = lab.loading ? nil : lab.eventText
         HStack(alignment: .center, spacing: 12) {
             Circle()
                 .strokeBorder(color, lineWidth: 1.5)
                 .overlay(Circle().fill(color).padding(6))
                 .frame(width: 22, height: 22)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(lab.eventText?.title ?? " ").font(.system(size: 13, weight: .bold))
-                Text(lab.eventText?.detail ?? " ")
+                Text(lab.loading ? "Rodando a simulação…" : text?.title ?? " ")
+                    .font(.system(size: 13, weight: .bold))
+                Text(text?.detail ?? " ")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(2)
@@ -100,15 +103,16 @@ struct Narration: View {
             Text("t = " + Numbers.ms(lab.clock))
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .monospacedDigit()
+                .accessibilityLabel("tempo \(Numbers.ms(lab.clock))")
         }
         .padding(.horizontal, 14)
         .frame(height: 58)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous).strokeBorder(Theme.hairline))
+        .card(radius: Theme.innerRadius)
+        .accessibilityElement(children: .combine)
     }
 
     private var color: Color {
-        guard let event = lab.event else { return Theme.secondary }
+        guard !lab.loading, let event = lab.event else { return Theme.secondary }
         return EventTag(event: event, simulation: lab.simulation).color
     }
 }
@@ -121,8 +125,10 @@ struct PlayerBar: View {
         @Bindable var lab = lab
         ActionBar(spacing: 6) {
             Button { lab.go(0) } label: { Label("Voltar ao início", systemImage: "backward.end.fill") }
+                .help("Voltar ao início (⌥⌘←)")
                 .disabled(lab.step == 0)
             Button { lab.go(lab.step - 1) } label: { Label("Passo anterior", systemImage: "backward.frame.fill") }
+                .help("Passo anterior (⌘←)")
                 .disabled(lab.step == 0)
             Button { lab.togglePlay() } label: {
                 Label(lab.playing ? "Pausar" : "Reproduzir", systemImage: lab.playing ? "pause.fill" : "play.fill")
@@ -131,6 +137,7 @@ struct PlayerBar: View {
             .tint(Theme.accent)
             .help(lab.playing ? "Pausar (⌘↩)" : "Reproduzir (⌘↩)")
             Button { lab.go(lab.step + 1) } label: { Label("Próximo passo", systemImage: "forward.frame.fill") }
+                .help("Próximo passo (⌘→)")
                 .disabled(lab.atEnd)
             HStack(spacing: 10) {
                 Picker("Velocidade", selection: $lab.speed) {
@@ -139,7 +146,8 @@ struct PlayerBar: View {
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .fixedSize()
-                Text("passo \(lab.step + 1) de \(lab.stepCount)")
+                .help("Velocidade da reprodução")
+                Text(lab.ready ? "passo \(lab.step + 1) de \(lab.stepCount)" : "carregando…")
                     .font(.system(size: 11.5))
                     .monospacedDigit()
                     .foregroundStyle(Theme.secondary)
@@ -151,6 +159,7 @@ struct PlayerBar: View {
         .buttonStyle(.glass)
         .labelStyle(.iconOnly)
         .controlSize(.large)
+        .disabled(!lab.ready)
     }
 }
 
@@ -162,29 +171,27 @@ struct EventTag {
     init(event: NetEvent, simulation: Simulation?) {
         switch event.kind {
         case .app:
-            text = "app"
-            color = Theme.secondary
+            (text, color) = ("app", Theme.secondary)
         case .crash:
-            text = "erro"
-            color = Theme.fail
+            (text, color) = ("erro", Theme.fail)
         case .drop:
-            text = "perdido"
-            color = SegmentPalette.lost
+            (text, color) = ("perdido", SegmentPalette.lost)
         case .send, .arrive:
-            let frame = event.frame.flatMap { simulation?.frames[$0] }
-            text = frame.map { $0.arp != nil ? "ARP" : $0.tcp.map { $0.flags.joined(separator: "+") } ?? $0.type } ?? "?"
-            if frame?.tcp?.retransmit == true {
-                color = SegmentPalette.retransmit
-            } else {
-                color = frame.map { SegmentPalette.color($0.tag) } ?? Theme.secondary
+            guard let frame = event.frame.flatMap({ simulation?.frames[$0] }) else {
+                (text, color) = ("?", Theme.secondary)
+                return
             }
+            text = frame.tcp?.retransmit == true ? frame.kindName + " ↻" : frame.kindName
+            color = SegmentPalette.color(for: frame)
         }
     }
 }
 
-/// Todos os eventos do registro; o atual fica marcado e um clique leva até ele.
+/// Todos os eventos do registro, em sincronia com o passo: escolher uma linha (com o mouse
+/// ou com as setas) leva até ela, e a reprodução leva a seleção junto.
 private struct EventList: View {
     @Environment(NetworkLab.self) private var lab
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -192,76 +199,85 @@ private struct EventList: View {
                 LabelText("Eventos")
                 Spacer()
                 if let sim = lab.simulation {
-                    Text("\(sim.events.count) eventos · \(Numbers.ms(sim.endedAt))")
+                    Text("\(Numbers.integer(sim.events.count)) eventos · \(Numbers.ms(sim.endedAt))")
                         .font(.system(size: 11))
-                        .foregroundStyle(Theme.tertiary)
+                        .foregroundStyle(Theme.secondary)
                         .monospacedDigit()
                 }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            Divider().overlay(Theme.hairline)
+            Divider()
             ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        if let sim = lab.simulation {
-                            ForEach(Array(sim.events.enumerated()), id: \.offset) { i, event in
-                                EventRow(index: i, event: event, simulation: sim, current: i == lab.step) { lab.go(i) }
-                                    .id(i)
-                            }
+                List(selection: selection) {
+                    if let sim = lab.simulation {
+                        ForEach(sim.events.indices, id: \.self) { i in
+                            EventRow(event: sim.events[i], simulation: sim)
                         }
                     }
-                    .padding(6)
                 }
-                .frame(minHeight: 100)
+                .listStyle(.inset)
+                .scrollContentBackground(.hidden)
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                .disabled(lab.loading)
                 .onChange(of: lab.step) { _, step in
-                    withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(step, anchor: .center) }
+                    // Na reprodução o passo fica no meio; escolhido à mão, a lista só rola se ele
+                    // estiver fora de vista.
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                        proxy.scrollTo(step, anchor: lab.playing ? .center : nil)
+                    }
                 }
             }
+            .frame(minHeight: 100)
         }
-        .background(Theme.panelRaised.opacity(0.7), in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).strokeBorder(Theme.hairline))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .card(fill: Theme.panelRaised.opacity(0.7))
+    }
+
+    private var selection: Binding<Int?> {
+        Binding(
+            get: { lab.simulation == nil ? nil : lab.step },
+            set: { if let step = $0 { lab.go(step) } }
+        )
     }
 }
 
 private struct EventRow: View {
-    let index: Int
     let event: NetEvent
     let simulation: Simulation
-    let current: Bool
-    let select: () -> Void
+    /// Na linha escolhida, com a lista em foco, o fundo é a cor de destaque: o texto fica no
+    /// branco do sistema em vez das cores do tema.
+    @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
         let text = simulation.text(for: event)
         let tag = EventTag(event: event, simulation: simulation)
-        Button(action: select) {
-            HStack(spacing: 12) {
-                Text(Numbers.ms(event.t))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(Theme.tertiary)
-                    .frame(width: 72, alignment: .trailing)
-                Text(text.route)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-                    .frame(width: 150, alignment: .leading)
-                Text(tag.text)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(tag.color)
-                    .lineLimit(1)
-                    .frame(width: 76, alignment: .leading)
-                Text(text.title)
-                    .font(.system(size: 12))
-                    .foregroundStyle(event.ignored == true ? Theme.tertiary : Theme.text)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 8)
-            .frame(height: 26)
-            .background(current ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .contentShape(Rectangle())
+        HStack(spacing: 12) {
+            Text(Numbers.ms(event.t))
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(ink(Theme.secondary))
+                .frame(width: 72, alignment: .trailing)
+            Text(text.route)
+                .font(.system(size: 11.5))
+                .foregroundStyle(ink(Theme.secondary))
+                .lineLimit(1)
+                .frame(width: 150, alignment: .leading)
+            Text(tag.text)
+                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                .foregroundStyle(ink(tag.color))
+                .lineLimit(1)
+                .frame(width: 84, alignment: .leading)
+            Text(text.title)
+                .font(.system(size: 12))
+                .foregroundStyle(ink(event.ignored == true ? Theme.secondary : Theme.text))
+                .lineLimit(1)
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func ink(_ color: Color) -> AnyShapeStyle {
+        prominence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(color)
     }
 }
 
@@ -277,6 +293,6 @@ struct ProblemBox: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.tint(Theme.fail.opacity(0.12)), in: .rect(cornerRadius: Theme.cardRadius))
+        .card(fill: Theme.fail.opacity(0.1))
     }
 }

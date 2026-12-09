@@ -77,3 +77,33 @@ private func playback(_ scenario: String) async throws -> Playback {
     #expect(p.simulation.frames.first { $0.label == "DATA 1" }?.tag == .data)
     #expect(p.simulation.frames.first { $0.label == "SYN+ACK" }?.tag == .syn)
 }
+
+@Test func dataSegmentsReadAsDataNotAsAck() async throws {
+    let sim = try await playback("perda").simulation
+    let event = try #require(sim.events.first { e in
+        e.kind == .send && e.node == "ana" && e.frame.map { sim.frames[$0].tcp?.relSeq == 1001 } == true
+    })
+    let frame = try #require(event.frame.map { sim.frames[$0] })
+    #expect(frame.tcp?.flags.contains("ACK") == true)
+    #expect(frame.kindName == "dados")
+    #expect(sim.text(for: event).detail == "dados 1.000 bytes · seq 1001 · janela 32.000 · ack 1")
+
+    let kinds = Set(sim.frames.filter { $0.tag == .data }.map(\.kindName))
+    #expect(kinds == ["dados", "dados+FIN"])
+    #expect(sim.frames.first { $0.label == "ACK 1001" }?.kindName == "ACK")
+}
+
+@Test func arpRequestNamesTheLinkItWasSentOn() async throws {
+    let sim = try await playback("handshake").simulation
+    let requests = sim.events.filter { e in
+        e.kind == .send && e.frame.map { sim.frames[$0].arp?.isRequest == true } == true
+    }
+    let onLan = try #require(requests.first { $0.link == "lan" }.map(sim.text(for:)))
+    #expect(onLan.route == "ana → todos da LAN")
+    #expect(onLan.detail.hasPrefix("Pedido ARP para todos da LAN."))
+
+    let onWan = try #require(requests.first { $0.link == "wan" }.map(sim.text(for:)))
+    #expect(onWan.route == "r1 → todos do enlace wan")
+    #expect(onWan.detail.hasPrefix("Pedido ARP para todos do enlace wan."))
+    #expect(!onWan.detail.contains("LAN"))
+}
