@@ -145,7 +145,12 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
 - **Zerar o progresso também esquece o que está em memória.** As sessões abertas e os
   resultados dos Desafios com as peças do aluno (`ChallengeBoard.forgetMine`), senão a tela
   continua mostrando o veredito de um código que não existe mais.
-- As capturas do README são JPEG de 1440 px de largura (os PNG de 2880 px passavam de 1 MB).
+- As capturas do README são PNG de 1440 px de largura (`sips -Z 1440` sobre a foto Retina de
+  2880 px, que passava de 1 MB). JPEG não serve: não tem transparência, e os cantos
+  arredondados da janela saem com um fundo branco em volta. Elas saem da VM, com
+  `~/polimento/tcp.sh <argumentos>` e `~/polimento/foto.sh <nome> 'TCP do zero'`; a do
+  checkpoint usa `-test` com uma peça que falha em parte dos testes, a do emissor
+  `-scenario perda -step 64`, a da rede `-step 30`.
 
 - **Confira também com "Aumentar contraste" do sistema ligado**, não só com `-appearance
   light-hc`: o azul da seleção escurece e a borda suave de rolagem some. Ícones e selos com

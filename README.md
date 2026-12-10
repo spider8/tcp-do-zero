@@ -16,7 +16,7 @@ e a vê rodando numa rede simulada: ARP, roteador, perdas, janela e retransmiss�
   <img src="https://img.shields.io/badge/TypeScript-JavaScriptCore-3178C6?logo=typescript&logoColor=white" alt="TypeScript no JavaScriptCore">
 </p>
 
-![Boas-vindas com o mapa da pilha](docs/screenshots/boas-vindas.jpg)
+![Boas-vindas com o mapa da pilha](docs/screenshots/boas-vindas.png)
 
 ## O que tem dentro
 
@@ -33,7 +33,7 @@ Todo o conteúdo está em português.
 
 Cada checkpoint traz uma leitura (o porquê da peça e as regras de ouro), o enunciado com o contrato, um editor com destaque de TypeScript e uma lista de testes. **⌘↩** roda os testes. Cada um é uma sequência de passos ("faz isto, confere aquilo"), e quando um passo falha o app mostra o valor esperado, o obtido e a linha do seu arquivo.
 
-![Checkpoint do Reassembler, com a fita de bytes](docs/screenshots/checkpoint.jpg)
+![Checkpoint do Reassembler, com a fita de bytes](docs/screenshots/checkpoint.png)
 
 No Reassembler, a fita mostra byte a byte o que a sua peça guardou ao lado do que a referência guardaria. Dicas abrem uma de cada vez, e a solução fica a um clique, com confirmação.
 
@@ -52,7 +52,7 @@ A numeração segue a do [CS 144 de Stanford](https://cs144.github.io/), de onde
 
 Quatro cenários, cada um com uma lição: **Handshake**, **Perda no meio**, **Janela cheia** e **Roteamento**. O player avança um evento por vez, e uma frase narra o que acabou de acontecer. Os quadros voam pelos fios, e clicar em um abre o envelope camada por camada: Ethernet, IPv4 e TCP. O painel mostra o estado de cada conexão, com o emissor e o receptor lado a lado.
 
-![Rede de bolso no cenário Perda no meio](docs/screenshots/rede.jpg)
+![Rede de bolso no cenário Perda no meio](docs/screenshots/rede.png)
 
 Com **Minhas peças**, o motor usa o código que você escreveu no lugar da referência. Se uma peça lança exceção ou devolve algo fora do contrato, a simulação para ali e diz qual peça foi.
 
@@ -60,7 +60,7 @@ Com **Minhas peças**, o motor usa o código que você escreveu no lugar da refe
 
 A mesma execução, vista do lado de quem manda os dados. À esquerda, o diagrama de sequência entre ana e web: a seta perdida para no meio do caminho com um ×, e o tempo parado esperando o temporizador vira uma quebra ("≈ 1,0 s sem novidade"). À direita, o gráfico tempo × sequência mostra os segmentos enviados, os retransmitidos, a escada do ack e o limite da janela.
 
-![Emissor e retransmissão](docs/screenshots/emissor.jpg)
+![Emissor e retransmissão](docs/screenshots/emissor.png)
 
 Embaixo ficam a janela do emissor em números de sequência (confirmados, em voo, cabem na janela, perdidos), a fila do que está guardado e os números do temporizador: RTO, prazo, retransmissões seguidas e próximo seq.
 
@@ -68,13 +68,13 @@ Embaixo ficam a janela do emissor em números de sequência (confirmados, em voo
 
 Cinco capítulos curtos, em ordem: **Camadas e envelopes**, **MAC, IP e porta**, **Uma conexão inteira**, **Perda, janela e tempo** e **O que um TCP real tem a mais**. Os tempos e números citados saem das execuções reais dos cenários.
 
-![Capítulo Uma conexão inteira](docs/screenshots/fundamentos.jpg)
+![Capítulo Uma conexão inteira](docs/screenshots/fundamentos.png)
 
 ## Desafios
 
 Os testes olham uma peça de cada vez. Os desafios olham a pilha inteira, com as peças que você começou e o resto da referência. Vence quem entrega todos os bytes íntegros e fecha as conexões dentro do prazo.
 
-![Desafios](docs/screenshots/desafios.jpg)
+![Desafios](docs/screenshots/desafios.png)
 
 | Desafio | O cenário | Prazo |
 | --- | --- | --- |
