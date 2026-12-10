@@ -146,3 +146,9 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
   resultados dos Desafios com as peças do aluno (`ChallengeBoard.forgetMine`), senão a tela
   continua mostrando o veredito de um código que não existe mais.
 - As capturas do README são JPEG de 1440 px de largura (os PNG de 2880 px passavam de 1 MB).
+
+- **Confira também com "Aumentar contraste" do sistema ligado**, não só com `-appearance
+  light-hc`: o azul da seleção escurece e a borda suave de rolagem some. Ícones e selos com
+  cor do app na barra lateral usam `rowTint`, que fica branco na linha selecionada
+  (`backgroundProminence == .increased`). Um cabeçalho fixo acima da lista é `safeAreaBar` com
+  borda dura: como `safeAreaInset`, a lista rolava por baixo dele e os textos se sobrepunham.

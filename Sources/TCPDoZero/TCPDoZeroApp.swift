@@ -213,7 +213,9 @@ struct Sidebar: View {
         // O rodapé fica abaixo da lista, e não num safeAreaInset: numa janela baixa a última
         // linha da lista aparecia por baixo dele.
         VStack(spacing: 0) {
-            list.safeAreaInset(edge: .top, spacing: 4) { NetworkHeader() }
+            list
+                .safeAreaBar(edge: .top, spacing: 4) { NetworkHeader() }
+                .scrollEdgeEffectStyle(.hard, for: .top)
             Divider().padding(.horizontal, 12)
             ProgressFooter()
         }
@@ -237,7 +239,7 @@ struct Sidebar: View {
                                 Spacer(minLength: 4)
                                 if app.progress.isRead(reading.id) {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(Theme.pass)
+                                        .rowTint(Theme.pass)
                                         .accessibilityLabel("lido")
                                 }
                             }
@@ -269,8 +271,7 @@ struct Sidebar: View {
                             Text("\(app.challenges.wonCount)/\(Challenge.all.count)")
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
-                                // Sem vitórias, o tom do sistema: ele clareia na linha selecionada.
-                                .foregroundStyle(app.challenges.wonCount > 0 ? AnyShapeStyle(Theme.pass) : AnyShapeStyle(.secondary))
+                                .rowTint(app.challenges.wonCount > 0 ? Theme.pass : Theme.secondary)
                         }
                     } icon: {
                         Image(systemName: "flag.checkered")
@@ -292,20 +293,35 @@ private struct CheckpointRow: View {
                 Text(checkpoint.title).lineLimit(1)
                 Spacer(minLength: 4)
                 if progress.solved {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.pass)
+                    Image(systemName: "checkmark.circle.fill").rowTint(Theme.pass)
                 } else if progress.total > 0 {
                     Text("\(progress.passed)/\(progress.total)")
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .rowTint(Theme.secondary)
                 }
             }
         } icon: {
             Text("\(checkpoint.number)")
                 .font(.subheadline.weight(.semibold).monospaced())
-                .foregroundStyle(progress.solved ? AnyShapeStyle(Theme.pass) : AnyShapeStyle(.secondary))
+                .rowTint(progress.solved ? Theme.pass : Theme.secondary)
         }
         .help(checkpoint.concept)
     }
+}
+
+/// Cor de um ícone ou selo numa linha da barra lateral. Na linha selecionada vira branco:
+/// sobre o azul da seleção as cores do app somem, ainda mais com "Aumentar contraste".
+private struct RowTint: ViewModifier {
+    @Environment(\.backgroundProminence) private var prominence
+    let color: Color
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(prominence == .increased ? AnyShapeStyle(.white) : AnyShapeStyle(color))
+    }
+}
+
+private extension View {
+    func rowTint(_ color: Color) -> some View { modifier(RowTint(color: color)) }
 }
 
 /// Quantas peças da pilha já passaram em todos os testes.
