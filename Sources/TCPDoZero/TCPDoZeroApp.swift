@@ -217,6 +217,9 @@ struct Sidebar: View {
             Divider().padding(.horizontal, 12)
             ProgressFooter()
         }
+        // Na raiz da coluna: aplicada só à lista, de dentro da pilha, a largura era ignorada e
+        // numa primeira abertura a barra lateral saía com 144 pt, com os nomes cortados.
+        .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 340)
     }
 
     private var list: some View {
@@ -276,7 +279,6 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 340)
     }
 }
 

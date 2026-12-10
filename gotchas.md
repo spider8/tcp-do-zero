@@ -138,3 +138,11 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
   solução por um erro plausível e exige que algum teste falhe. Ao mudar a solução, o teste
   avisa que o trecho sumiu; ao criar um teste novo no app, acrescente a resposta errada que ele
   pega.
+- **`navigationSplitViewColumnWidth` só vale na raiz da coluna.** Estava na `List`, dentro de
+  uma `VStack` com o rodapé, e era ignorado: numa primeira abertura a barra lateral saía com
+  144 pt e os nomes cortados. Em máquina com estado salvo o defeito não aparece; foi visto na
+  VM, com o app aberto pela primeira vez.
+- **Zerar o progresso também esquece o que está em memória.** As sessões abertas e os
+  resultados dos Desafios com as peças do aluno (`ChallengeBoard.forgetMine`), senão a tela
+  continua mostrando o veredito de um código que não existe mais.
+- As capturas do README são JPEG de 1440 px de largura (os PNG de 2880 px passavam de 1 MB).

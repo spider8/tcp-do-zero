@@ -59,6 +59,11 @@ final class ChallengeBoard {
         if !files.isEmpty { progress.setChallenge(challenge.id, won: outcome.passed) }
     }
 
+    /// Esquece os resultados com as peças do aluno; os da referência não dependem dele.
+    func forgetMine() {
+        mine.removeAll()
+    }
+
     func runAll() async {
         for challenge in Challenge.all { await run(challenge) }
     }

@@ -97,6 +97,7 @@ final class AppModel {
         sessions.removeAll()
         route = .welcome
         progress.resetAll()
+        challenges.forgetMine()
     }
 
     init(resources: URL = StackSources.resourceDirectory) {
