@@ -228,7 +228,7 @@ struct Sidebar: View {
         @Bindable var app = app
         return List(selection: Binding(get: { app.route }, set: { if let r = $0 { app.route = r } })) {
             NavigationLink(value: Route.welcome) {
-                Label("Boas-vindas", systemImage: "house")
+                SidebarLabel(title: "Boas-vindas", symbol: "house")
             }
             Section("Fundamentos") {
                 ForEach(Array(app.readings.enumerated()), id: \.element.id) { i, reading in
@@ -244,8 +244,9 @@ struct Sidebar: View {
                                 }
                             }
                         } icon: {
-                            Image(systemName: "\(i + 1).circle")
+                            Image(systemName: "\(i + 1).circle").whiteWhenSelected()
                         }
+                        .whiteWhenSelected()
                     }
                 }
             }
@@ -258,10 +259,10 @@ struct Sidebar: View {
             }
             Section("Laboratório") {
                 NavigationLink(value: Route.network) {
-                    Label("Rede de bolso", systemImage: "point.3.connected.trianglepath.dotted")
+                    SidebarLabel(title: "Rede de bolso", symbol: "point.3.connected.trianglepath.dotted")
                 }
                 NavigationLink(value: Route.sender) {
-                    Label("Emissor e retransmissão", systemImage: "chart.xyaxis.line")
+                    SidebarLabel(title: "Emissor e retransmissão", symbol: "chart.xyaxis.line")
                 }
                 NavigationLink(value: Route.challenges) {
                     Label {
@@ -274,8 +275,9 @@ struct Sidebar: View {
                                 .rowTint(app.challenges.wonCount > 0 ? Theme.pass : Theme.secondary)
                         }
                     } icon: {
-                        Image(systemName: "flag.checkered")
+                        Image(systemName: "flag.checkered").whiteWhenSelected()
                     }
+                    .whiteWhenSelected()
                 }
             }
         }
@@ -305,7 +307,22 @@ private struct CheckpointRow: View {
                 .font(.subheadline.weight(.semibold).monospaced())
                 .rowTint(progress.solved ? Theme.pass : Theme.secondary)
         }
+        .whiteWhenSelected()
         .help(checkpoint.concept)
+    }
+}
+
+private struct SidebarLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: symbol).whiteWhenSelected()
+        }
+        .whiteWhenSelected()
     }
 }
 
@@ -320,8 +337,24 @@ private struct RowTint: ViewModifier {
     }
 }
 
+/// Branco na linha selecionada, e a cor do sistema fora dela. O sistema já faz isso, menos no
+/// escuro com "Aumentar contraste", em que deixa texto e ícone num azul-claro apagado sobre
+/// o azul da seleção. O ícone de um `Label` não herda o estilo do rótulo: leva o seu.
+private struct WhiteWhenSelected: ViewModifier {
+    @Environment(\.backgroundProminence) private var prominence
+
+    func body(content: Content) -> some View {
+        if prominence == .increased {
+            content.foregroundStyle(.white)
+        } else {
+            content
+        }
+    }
+}
+
 private extension View {
     func rowTint(_ color: Color) -> some View { modifier(RowTint(color: color)) }
+    func whiteWhenSelected() -> some View { modifier(WhiteWhenSelected()) }
 }
 
 /// Quantas peças da pilha já passaram em todos os testes.

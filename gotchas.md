@@ -152,3 +152,9 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
   cor do app na barra lateral usam `rowTint`, que fica branco na linha selecionada
   (`backgroundProminence == .increased`). Um cabeçalho fixo acima da lista é `safeAreaBar` com
   borda dura: como `safeAreaInset`, a lista rolava por baixo dele e os textos se sobrepunham.
+
+- **No escuro com "Aumentar contraste"**, o sistema deixa texto e ícone da linha selecionada num
+  azul-claro apagado. Todo rótulo de linha da barra lateral leva `whiteWhenSelected()`, e o
+  ícone também: ele não herda o estilo do `Label`, nem obedece a `.tint`. Fora da seleção o
+  modificador não mexe em nada, para a cor do sistema continuar valendo. Só se vê com o
+  sistema da VM no escuro; `-appearance dark` sozinho mostra o mesmo defeito.

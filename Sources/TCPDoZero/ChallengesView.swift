@@ -87,7 +87,8 @@ private struct ChallengeCard: View {
                 fact("Prazo", Challenge.seconds(challenge.deadline))
                 fact("Põe à prova", challenge.stresses)
             }
-            TimeBar(challenge: challenge, reference: board.reference[challenge.id], outcome: outcome)
+            TimeBar(challenge: challenge, reference: board.reference[challenge.id], outcome: outcome,
+                    mine: board.ranWithMine.contains(challenge.id))
             result(outcome)
             Spacer(minLength: 0)
             HStack {
@@ -155,6 +156,10 @@ private struct TimeBar: View {
     let challenge: Challenge
     let reference: Challenge.Verdict?
     let outcome: ChallengeBoard.Outcome?
+    /// A rodada teve peça do aluno; sem nenhuma, a pilha inteira era a referência.
+    let mine: Bool
+
+    private var who: String { mine ? "a sua" : "sem peça sua" }
 
     var body: some View {
         let scale = Double(challenge.deadline) * 1.25
@@ -181,7 +186,7 @@ private struct TimeBar: View {
             HStack(spacing: 12) {
                 key(Theme.text, "prazo")
                 if let reference { key(SegmentPalette.color(.ack), "referência, \(Challenge.seconds(reference.endedAt))") }
-                if case .verdict(let v) = outcome { key(v.passed ? Theme.pass : Theme.fail, "a sua, \(Challenge.seconds(v.endedAt))") }
+                if case .verdict(let v) = outcome { key(v.passed ? Theme.pass : Theme.fail, "\(who), \(Challenge.seconds(v.endedAt))") }
             }
             .font(.subheadline)
             .foregroundStyle(Theme.secondary)
@@ -195,7 +200,7 @@ private struct TimeBar: View {
         var parts = ["prazo de \(Challenge.seconds(challenge.deadline))"]
         if let reference { parts.append("referência em \(Challenge.seconds(reference.endedAt))") }
         if case .verdict(let v) = outcome {
-            parts.append("a sua em \(Challenge.seconds(v.endedAt)), " + (v.passed ? "venceu" : "não venceu"))
+            parts.append("\(who) em \(Challenge.seconds(v.endedAt)), " + (v.passed ? "venceu" : "não venceu"))
         }
         return parts.joined(separator: "; ")
     }

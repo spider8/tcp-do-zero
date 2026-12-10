@@ -18,6 +18,8 @@ final class ChallengeBoard {
     }
 
     private(set) var mine: [String: Outcome] = [:]
+    /// Os desafios cuja última rodada teve ao menos uma peça do aluno.
+    private(set) var ranWithMine: Set<String> = []
     private(set) var reference: [String: Challenge.Verdict] = [:]
     private(set) var running: Set<String> = []
 
@@ -56,12 +58,14 @@ final class ChallengeBoard {
         case .failed(let message): .problem(message)
         }
         mine[challenge.id] = outcome
+        if files.isEmpty { ranWithMine.remove(challenge.id) } else { ranWithMine.insert(challenge.id) }
         if !files.isEmpty { progress.setChallenge(challenge.id, won: outcome.passed) }
     }
 
     /// Esquece os resultados com as peças do aluno; os da referência não dependem dele.
     func forgetMine() {
         mine.removeAll()
+        ranWithMine.removeAll()
     }
 
     func runAll() async {
