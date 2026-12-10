@@ -39,6 +39,9 @@ struct TCPDoZeroApp: App {
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             SidebarCommands()
+            CommandGroup(after: .appInfo) {
+                Button("Zerar o progresso…") { app.confirmingReset = true }
+            }
             CheckpointCommands()
             CommandGroup(after: .sidebar) {
                 Button(showInspector ? "Esconder o painel" : "Mostrar o painel") { showInspector.toggle() }
@@ -132,6 +135,11 @@ struct ContentView: View {
         }
         // Sem `.toolbarBackgroundVisibility(.hidden)`: ele também desliga o efeito de borda da
         // rolagem, e o texto passava por baixo do caminho na barra. O painel segue de altura total.
+        .confirmationDialog("Zerar o progresso?", isPresented: Bindable(app).confirmingReset) {
+            Button("Zerar", role: .destructive) { app.resetProgress() }
+        } message: {
+            Text("Apaga o código que você escreveu nos checkpoints, os testes passados, as dicas vistas, os capítulos lidos e os desafios vencidos. Não dá para desfazer.")
+        }
     }
 
     @ViewBuilder private var detail: some View {

@@ -86,6 +86,19 @@ final class AppModel {
     /// Uma sessão por checkpoint, para o resultado dos testes sobreviver à troca de tela.
     @ObservationIgnored private var sessions: [String: CheckpointSession] = [:]
 
+    /// Pedido de confirmação para zerar o progresso, vindo do menu do app.
+    var confirmingReset = false
+
+    /// Volta o app ao estado de primeira abertura: código dos checkpoints, testes, dicas,
+    /// capítulos lidos, desafios vencidos e a escolha de usar as próprias peças na rede. As
+    /// sessões abertas saem junto, senão o código que elas guardam em memória seria salvo de novo.
+    func resetProgress() {
+        sessions.values.forEach { $0.cancelPending() }
+        sessions.removeAll()
+        route = .welcome
+        progress.resetAll()
+    }
+
     init(resources: URL = StackSources.resourceDirectory) {
         let sources: StackSources
         let book: CheckpointBook

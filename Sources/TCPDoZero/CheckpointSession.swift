@@ -48,6 +48,12 @@ final class CheckpointSession {
         names = await app.runner.testNames(checkpoint)
     }
 
+    /// Para tudo o que ainda poderia gravar no progresso depois de ele ser zerado.
+    func cancelPending() {
+        runTask?.cancel()
+        autoRun?.cancel()
+    }
+
     var progress: CheckpointProgress { app.progress.progress(checkpoint.id) }
     var total: Int { names.count }
     var passedCount: Int { results.filter(\.passed).count }

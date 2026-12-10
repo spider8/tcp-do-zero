@@ -111,6 +111,11 @@ final class ProgressStore {
         scheduleSave()
     }
 
+    func resetAll() {
+        state = SavedState()
+        scheduleSave()
+    }
+
     private func scheduleSave() {
         saveTask?.cancel()
         saveTask = Task { [state, url] in

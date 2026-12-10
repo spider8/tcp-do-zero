@@ -101,7 +101,7 @@ O `build.sh` compila em release, compila o ícone e monta `build/TCP do zero.app
 
 A janela precisa de pelo menos 1160 × 732 pt (680 de conteúdo mais a barra de ferramentas) com a barra lateral e o painel abertos.
 
-O progresso (código de cada checkpoint, dicas abertas, desafios vencidos) fica em `~/Library/Application Support/TCPdoZero/progresso.json`.
+O progresso (código de cada checkpoint, dicas abertas, desafios vencidos) fica em `~/Library/Application Support/TCPdoZero/progresso.json`. Para começar de novo, o menu **TCP do zero › Zerar o progresso…** apaga tudo depois de confirmar.
 
 ### Testes
 
