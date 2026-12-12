@@ -203,7 +203,11 @@ struct ContentView: View {
         }
         .font(.body)
         .lineLimit(1)
+        .fixedSize()
         .padding(.horizontal, 6)
+        // A new identity makes the toolbar measure the item again when the window grows back;
+        // otherwise it keeps the narrow width and truncates the section.
+        .id(narrowDetail)
     }
 
     private var inspectorToggle: some View {

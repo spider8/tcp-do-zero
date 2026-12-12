@@ -183,7 +183,11 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
 - **O mesmo texto em inglês é mais comprido e empurra a barra de ferramentas.** Na janela
   mínima, "Run Tests ⌘↩" ia para o menu de excesso (`»`); em português era o caminho
   "Construa sua pilha › …". Confira a janela mínima nos dois idiomas, e quando a coluna do
-  meio tem menos de 640 pt o caminho mostra só o título.
+  meio tem menos de 640 pt o caminho mostra só o título. A barra de ferramentas guarda a
+  largura que o item tinha: quando a janela cresce de novo, o caminho voltava cortado
+  ("Cons… › 3 ·…"). O item leva `.fixedSize()` e `.id(narrowDetail)`, para ser medido de
+  novo. Para ver, abra na janela mínima e depois sem `-window 100x100`, ou clique no botão
+  verde.
 - **`\b` do Regex do Swift usa limites de palavra do Unicode, e `app.t(` não tem limite entre o
   ponto e o `t`** (como em "e.g"). O teste que lê os pares `t("inglês", "português")` do
   código achava zero pares. Use uma classe explícita (`[.\s(]t\(`).
