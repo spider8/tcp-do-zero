@@ -113,6 +113,9 @@ private enum LaunchWindow {
 struct ContentView: View {
     @Environment(AppModel.self) private var app
     @AppStorage("showInspector") private var showInspector = true
+    /// Below this, the breadcrumb drops its section so the checkpoint's Test button stays in the
+    /// toolbar instead of moving to the overflow menu.
+    @State private var narrowDetail = false
 
     var body: some View {
         NavigationSplitView {
@@ -120,6 +123,7 @@ struct ContentView: View {
         } detail: {
             detail
                 .frame(minWidth: 560, maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: Bool.self) { $0.size.width < 640 } action: { narrowDetail = $0 }
         }
         .inspector(isPresented: $showInspector) {
             inspector
@@ -139,8 +143,8 @@ struct ContentView: View {
             Button(app.t("Cancel", "Cancelar"), role: .cancel) {}
         } message: {
             Text(app.t(
-                "Deletes your checkpoint code, passed tests, revealed hints, read chapters, and won challenges for the current language. This cannot be undone.",
-                "Apaga o código que você escreveu nos checkpoints, os testes passados, as dicas vistas, os capítulos lidos e os desafios vencidos. Não dá para desfazer."
+                "Deletes your English progress: the code you wrote in the checkpoints, passed tests, revealed hints, read chapters, and won challenges. This cannot be undone.",
+                "Apaga o progresso em português: o código que você escreveu nos checkpoints, os testes passados, as dicas vistas, os capítulos lidos e os desafios vencidos. Não dá para desfazer."
             ))
         }
     }
@@ -191,8 +195,10 @@ struct ContentView: View {
         case .reading: (app.t("Fundamentals", "Fundamentos"), app.currentReading?.title ?? "")
         }
         return HStack(spacing: 6) {
-            Text(section).foregroundStyle(Theme.secondary)
-            Image(systemName: "chevron.compact.right").foregroundStyle(Theme.tertiary)
+            if !narrowDetail {
+                Text(section).foregroundStyle(Theme.secondary)
+                Image(systemName: "chevron.compact.right").foregroundStyle(Theme.tertiary)
+            }
             Text(title).fontWeight(.semibold)
         }
         .font(.body)

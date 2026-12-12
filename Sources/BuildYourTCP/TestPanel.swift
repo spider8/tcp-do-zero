@@ -49,14 +49,14 @@ struct TestPanel: View {
             EmptyState(
                 symbol: "circle.dashed",
                 title: session.names[index],
-                text: lang.t("This test hasn't run yet. Press Run Tests (⌘↩).", "Este teste ainda não rodou. Use Testar (⌘↩).")
+                text: lang.t("This test hasn't run yet. Click Test or press ⌘↩.", "Este teste ainda não rodou. Use Testar (⌘↩).")
             )
         } else {
             EmptyState(
                 symbol: "play.circle",
                 title: lang.t("Write the piece and run the tests", "Escreva a peça e rode os testes"),
                 text: lang.t(
-                    "Press Run Tests (⌘↩). Each test shows, step by step, what your piece did and what was expected.",
+                    "Click Test or press ⌘↩. Each test shows, step by step, what your piece did and what was expected.",
                     "Use Testar (⌘↩). Cada teste mostra, passo a passo, o que a sua peça fez e o que se esperava dela."
                 )
             )

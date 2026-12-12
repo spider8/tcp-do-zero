@@ -91,7 +91,7 @@ struct CheckpointView: View {
         ToolbarItem(placement: .primaryAction) {
             Button { session.runTests() } label: {
                 HStack(spacing: 6) {
-                    Label(lang.t("Run Tests", "Testar"), systemImage: "play.fill").labelStyle(.titleAndIcon)
+                    Label(lang.t("Test", "Testar"), systemImage: "play.fill").labelStyle(.titleAndIcon)
                     KeyHint(keys: "⌘↩")
                 }
             }
