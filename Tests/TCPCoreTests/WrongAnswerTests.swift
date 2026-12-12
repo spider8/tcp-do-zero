@@ -4,7 +4,9 @@ import Testing
 
 private let sources = try! StackSources.load(from: StackSources.resourceDirectory)
 private let runner = NetworkRunner(sources: sources)
-private let book = try! CheckpointBook.load(from: StackSources.resourceDirectory, stack: sources.stack)
+private let books = Dictionary(uniqueKeysWithValues: AppLanguage.allCases.map {
+    ($0, try! CheckpointBook.load(from: StackSources.resourceDirectory, stack: sources.stack, language: $0))
+})
 
 /// Uma resposta errada mas plausível: a solução de referência com um trecho trocado.
 struct WrongAnswer: CustomTestStringConvertible, Sendable {
@@ -70,18 +72,18 @@ private let wrongAnswers: [WrongAnswer] = [
 ]
 
 @Test func everyCheckpointHasWrongAnswers() {
-    for checkpoint in book.checkpoints {
+    for checkpoint in books[.en]!.checkpoints {
         #expect(wrongAnswers.filter { $0.checkpoint == checkpoint.id }.count >= 4, "\(checkpoint.id)")
     }
 }
 
-/// Os testes de cada checkpoint recusam respostas erradas que um aluno escreveria.
-@Test(arguments: wrongAnswers)
-func wrongAnswerIsRejected(_ wrong: WrongAnswer) async throws {
-    let checkpoint = try #require(book.checkpoint(id: wrong.checkpoint))
+/// Os testes de cada checkpoint recusam respostas erradas que um aluno escreveria, nos dois idiomas.
+@Test(arguments: wrongAnswers, AppLanguage.allCases)
+func wrongAnswerIsRejected(_ wrong: WrongAnswer, language: AppLanguage) async throws {
+    let checkpoint = try #require(books[language]?.checkpoint(id: wrong.checkpoint))
     let code = checkpoint.solution.replacingOccurrences(of: wrong.find, with: wrong.replace)
     try #require(code != checkpoint.solution, "a solução mudou: ajuste o trecho de \"\(wrong.mistake)\"")
-    switch await runner.test(checkpoint, code: code) {
+    switch await runner.test(checkpoint, code: code, language: language) {
     case .ran(let runs):
         #expect(runs.contains { !$0.passed }, "passou em todos os testes")
     case .compileFailed(let error):
