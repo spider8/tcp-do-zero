@@ -1,123 +1,125 @@
-<p align="center"><img src="docs/icon.png" width="160" alt="Ícone do TCP do zero"></p>
+<p align="center"><img src="docs/icon.png" width="160" alt="Build Your TCP icon"></p>
 
-<h1 align="center">TCP do zero</h1>
+<h1 align="center">Build Your TCP</h1>
 
-<p align="center"><em>do byte ao roteador, numa rede de bolso</em></p>
+<p align="center"><em>from bytes to a router, in a pocket network</em></p>
+
+<p align="center"><strong>English</strong> · <a href="README.pt-BR.md">Português</a></p>
 
 <p align="center">
-Um app nativo para macOS em que você escreve, peça por peça, a pilha TCP/IP de dois computadores<br>
-e a vê rodando numa rede simulada: ARP, roteador, perdas, janela e retransmissão, passo a passo.
+A native macOS app where you build, piece by piece, the TCP/IP stack of two computers<br>
+and watch it run on a simulated network: ARP, router, packet loss, sliding window, and retransmission, step by step.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-26%2B-black?logo=apple" alt="macOS 26+">
   <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
   <img src="https://img.shields.io/badge/SwiftUI-Liquid%20Glass-0A84FF" alt="SwiftUI">
-  <img src="https://img.shields.io/badge/TypeScript-JavaScriptCore-3178C6?logo=typescript&logoColor=white" alt="TypeScript no JavaScriptCore">
+  <img src="https://img.shields.io/badge/TypeScript-JavaScriptCore-3178C6?logo=typescript&logoColor=white" alt="TypeScript on JavaScriptCore">
 </p>
 
-![Boas-vindas com o mapa da pilha](docs/screenshots/boas-vindas.png)
+![Welcome screen with the stack map](docs/screenshots/welcome.png)
 
-## O que tem dentro
+## What's inside
 
-- **6 checkpoints** com 91 testes. Cada um é uma peça da pilha: a fila de bytes, o reassembler, o receptor, o emissor, a interface de rede com ARP e o roteador. Você as escreve em TypeScript no próprio app.
-- **A rede de bolso:** dois computadores na mesma LAN (ana e bia), um roteador (r1), um servidor (web) e um provedor sem resposta. O motor roda tudo num relógio virtual, quadro a quadro.
-- **Minhas peças:** um seletor troca as peças de referência pelas suas. A rede roda com o seu código, e se ele quebrar, o app aponta a peça e a linha.
-- **Emissor e retransmissão:** a conexão vista por quem manda os dados, com diagrama de sequência, gráfico tempo × sequência no estilo do tcptrace e a janela do emissor.
-- **Fundamentos:** cinco capítulos para ler antes ou no meio dos checkpoints, com exemplos tirados de execuções reais da rede.
-- **4 desafios:** a pilha inteira sob perdas pesadas, um leitor lento e duas conexões ao mesmo tempo, com prazo no relógio virtual.
+- **6 checkpoints** with 91 tests. Each one is a piece of the stack: the byte queue, the reassembler, the receiver, the sender, the network interface with ARP, and the router. You write them in TypeScript right inside the app.
+- **Pocket Network:** two computers on the same LAN (`ana` and `bia`), a router (`r1`), a server (`web`), and an unresponsive ISP. The engine runs everything on a virtual clock, frame by frame.
+- **My pieces:** a toggle swaps the reference pieces for yours. The network runs your code, and if it breaks, the app points straight to the piece and line.
+- **Sender & Retransmission:** the connection from the sender's perspective, with a sequence diagram, a tcptrace-style time × sequence chart, and the sender window.
+- **Fundamentals:** five chapters to read before or alongside the checkpoints, with examples taken from real runs of the network.
+- **4 challenges:** the entire stack under heavy loss, a slow reader, and two concurrent connections, with a virtual-clock deadline.
+- **English and Brazilian Portuguese:** interface, chapters, checkpoints, hints, and test messages exist in both. The app opens in Portuguese when it is the first language in macOS settings and in English otherwise; the **Language** menu (or the picker on the Welcome screen) switches live and remembers the choice.
 
-Todo o conteúdo está em português.
+## Build Your Stack
 
-## Construa sua pilha
+Each checkpoint includes a reading (why the piece exists and its golden rules), the spec and contract, a syntax-highlighted TypeScript editor, and a test suite. **⌘↩** runs the tests. Each test is a sequence of steps ("do this, check that"), and when a step fails the app shows the expected value, the actual value, and the line in your file.
 
-Cada checkpoint traz uma leitura (o porquê da peça e as regras de ouro), o enunciado com o contrato, um editor com destaque de TypeScript e uma lista de testes. **⌘↩** roda os testes. Cada um é uma sequência de passos ("faz isto, confere aquilo"), e quando um passo falha o app mostra o valor esperado, o obtido e a linha do seu arquivo.
+![Reassembler checkpoint with the byte tape](docs/screenshots/checkpoint.png)
 
-![Checkpoint do Reassembler, com a fita de bytes](docs/screenshots/checkpoint.png)
+In the Reassembler, the byte tape shows byte by byte what your piece buffered alongside what the reference implementation would buffer. Hints unlock one at a time, and the solution is a click away (with confirmation).
 
-No Reassembler, a fita mostra byte a byte o que a sua peça guardou ao lado do que a referência guardaria. Dicas abrem uma de cada vez, e a solução fica a um clique, com confirmação.
-
-| # | Peça | O que ensina |
+| # | Piece | What it teaches |
 | --- | --- | --- |
-| 0 | `ByteStream` | uma fila de bytes com capacidade |
-| 1 | `Reassembler` | pedaços fora de ordem viram um fluxo |
-| 2 | `TCPReceiver` | número de sequência de 32 bits, ack e janela |
-| 3 | `TCPSender` | janela, temporizador e retransmissão |
-| 5 | `NetworkInterface` | ARP, do endereço IP ao endereço MAC |
-| 6 | `Router` | prefixo mais longo e TTL |
+| 0 | `ByteStream` | a bounded byte queue |
+| 1 | `Reassembler` | out-of-order substrings become a stream |
+| 2 | `TCPReceiver` | 32-bit sequence numbers, ack, and window |
+| 3 | `TCPSender` | window, timer, and retransmission |
+| 5 | `NetworkInterface` | ARP, from IP address to MAC address |
+| 6 | `Router` | longest-prefix match and TTL |
 
-A numeração segue a do [CS 144 de Stanford](https://cs144.github.io/), de onde vem a ideia. O checkpoint 4, que mede a internet de verdade, não cabe numa rede de bolso.
+The numbering follows [Stanford's CS 144](https://cs144.github.io/), where the idea comes from. Checkpoint 4, which measures the real Internet, does not fit in a pocket network.
 
-## Rede de bolso
+## Pocket Network
 
-Quatro cenários, cada um com uma lição: **Handshake**, **Perda no meio**, **Janela cheia** e **Roteamento**. O player avança um evento por vez, e uma frase narra o que acabou de acontecer. Os quadros voam pelos fios, e clicar em um abre o envelope camada por camada: Ethernet, IPv4 e TCP. O painel mostra o estado de cada conexão, com o emissor e o receptor lado a lado.
+Four scenarios, each with a lesson: **Handshake**, **Mid-stream loss**, **Full window**, and **Routing**. The player advances one event at a time, and a sentence narrates what just happened. Frames fly along the wires, and clicking any frame opens the envelope layer by layer: Ethernet, IPv4, and TCP. The inspector shows the state of every connection, with sender and receiver side by side.
 
-![Rede de bolso no cenário Perda no meio](docs/screenshots/rede.png)
+![Pocket Network in the Mid-stream loss scenario](docs/screenshots/network.png)
 
-Com **Minhas peças**, o motor usa o código que você escreveu no lugar da referência. Se uma peça lança exceção ou devolve algo fora do contrato, a simulação para ali e diz qual peça foi.
+With **My pieces**, the engine runs the code you wrote instead of the reference implementation. If a piece throws an exception or returns something outside its contract, the simulation stops right there and tells you which piece failed.
 
-## Emissor e retransmissão
+## Sender & Retransmission
 
-A mesma execução, vista do lado de quem manda os dados. À esquerda, o diagrama de sequência entre ana e web: a seta perdida para no meio do caminho com um ×, e o tempo parado esperando o temporizador vira uma quebra ("≈ 1,0 s sem novidade"). À direita, o gráfico tempo × sequência mostra os segmentos enviados, os retransmitidos, a escada do ack e o limite da janela.
+The same run, seen from the side sending data. On the left, the sequence diagram between `ana` and `web`: the lost arrow stops mid-wire with an ×, and the quiet time waiting for the timer collapses into a break (`≈ 1.0 s quiet`). On the right, the time × sequence chart plots sent segments, retransmissions, the ack staircase, and the window edge.
 
-![Emissor e retransmissão](docs/screenshots/emissor.png)
+![Sender & Retransmission](docs/screenshots/sender.png)
 
-Embaixo ficam a janela do emissor em números de sequência (confirmados, em voo, cabem na janela, perdidos), a fila do que está guardado e os números do temporizador: RTO, prazo, retransmissões seguidas e próximo seq.
+Below sit the sender window in sequence numbers (acked, in flight, window room, lost), the queue of outstanding segments, and the timer state: RTO, deadline, consecutive retransmissions, and next seq.
 
-## Fundamentos
+## Fundamentals
 
-Cinco capítulos curtos, em ordem: **Camadas e envelopes**, **MAC, IP e porta**, **Uma conexão inteira**, **Perda, janela e tempo** e **O que um TCP real tem a mais**. Os tempos e números citados saem das execuções reais dos cenários.
+Five concise chapters, in order: **Layers and envelopes**, **MAC, IP, and port**, **A full connection**, **Loss, window, and time**, and **What a real TCP adds**. All timings and numbers come straight from real runs of the scenarios.
 
-![Capítulo Uma conexão inteira](docs/screenshots/fundamentos.png)
+![A full connection chapter](docs/screenshots/reading.png)
 
-## Desafios
+## Challenges
 
-Os testes olham uma peça de cada vez. Os desafios olham a pilha inteira, com as peças que você começou e o resto da referência. Vence quem entrega todos os bytes íntegros e fecha as conexões dentro do prazo.
+Unit tests inspect one piece at a time. Challenges test the entire stack together, combining the pieces you started with the reference stack for the rest. You win by delivering every byte intact and closing all connections before the deadline.
 
-![Desafios](docs/screenshots/desafios.png)
+![Challenges](docs/screenshots/challenges.png)
 
-| Desafio | O cenário | Prazo |
+| Challenge | Scenario | Deadline |
 | --- | --- | --- |
-| Rajada | cinco segmentos seguidos perdidos na primeira passagem | 8 s |
-| Leitor lento | web aceita 800 bytes e lê 100 a cada 100 ms | 20 s |
-| Hora do rush | ana e bia mandando 20 KB cada para a mesma porta, com 15% de perda | 4 s |
-| Link ruim | 64 KB por um enlace que perde um em cada cinco segmentos | 100 s |
+| Burst | five consecutive segments dropped on their first pass | 8 s |
+| Slow reader | `web` accepts 800 bytes and reads 100 every 100 ms | 20 s |
+| Rush hour | `ana` and `bia` each send 20 KB to the same port, with 15% loss | 4 s |
+| Lossy link | 64 KB over a link that drops one in every five segments | 100 s |
 
-A perda é sorteada por um hash do número do quadro, então toda execução é igual e dá para comparar a sua com a da referência. Passar nos testes e perder o prazo costuma apontar para um emissor que espera mais do que precisa.
+Packet drops are determined by a hash of the frame number, so every run is deterministic and you can compare your stack against the reference. Passing unit tests but missing a deadline usually points to a sender waiting longer than necessary.
 
-## Como rodar
+## Running
 
-Requisitos: macOS 26 ou mais novo e Xcode 26 (ou o toolchain do Swift 6.2). Não há dependências externas.
+Requirements: macOS 26 or newer and Xcode 26 (or the Swift 6.2 toolchain). Zero external dependencies.
 
 ```bash
-git clone https://github.com/spider8/tcp-do-zero.git
+git clone https://github.com/spider8/build-your-tcp.git
 ```
 
 ```bash
-cd tcp-do-zero && ./build.sh run
+cd build-your-tcp && ./build.sh run
 ```
 
-O `build.sh` compila em release, compila o ícone e monta `build/TCP do zero.app`. Com `run`, ele também abre o app. Dá para abrir direto numa tela, por exemplo `./build.sh run -route sender` ou `-route checkpoint:reassembler`. Os outros argumentos estão no cabeçalho do `build.sh`: `-appearance dark`, `-scenario perda -step 30`, `-window 1160x680 (largura e altura do conteúdo)` e `-test solution`, que roda os testes ou os desafios ao abrir sem gravar nada no progresso.
+`build.sh` compiles in release mode, compiles the icon, and assembles `build/Build Your TCP.app`. With `run`, it also launches the app. You can jump straight to a screen, for example `./build.sh run -route sender` or `-route checkpoint:reassembler`. Additional launch flags are documented at the top of `build.sh`: `-lang en|pt` (forces a language for that run only), `-appearance dark`, `-scenario perda -step 36`, `-window 1440x900`, and `-test solution`, which runs tests or challenges on open without modifying saved progress.
 
-A janela precisa de pelo menos 1160 × 732 pt (680 de conteúdo mais a barra de ferramentas) com a barra lateral e o painel abertos.
+The window requires at least 1160 × 732 pt (680 pt of content plus toolbar) with both sidebar and inspector open.
 
-O progresso (código de cada checkpoint, dicas abertas, desafios vencidos) fica em `~/Library/Application Support/TCPdoZero/progresso.json`. Para começar de novo, o menu **TCP do zero › Zerar o progresso…** apaga tudo depois de confirmar.
+Progress (code for each checkpoint, hints shown, chapters read, challenges won) is kept separately for each language, because the starter code and its comments differ: `~/Library/Application Support/TCPdoZero/progress-en.json` for English and `progresso.json` for Portuguese, the file earlier versions already used. **Build Your TCP › Reset Progress…** erases the current language's progress after asking.
 
-### Testes
+### Tests
 
 ```bash
 swift test
 ```
 
-Os 42 testes conferem que:
+The 52 tests (19 s) verify, in English and in Portuguese, that:
 
-- a solução de cada checkpoint passa em todos os testes e o código inicial não passa;
-- 34 respostas erradas plausíveis, de quatro a oito por checkpoint, falham em pelo menos um teste;
-- um laço infinito derruba só o teste em que está;
-- os quatro cenários e os quatro desafios rodam com as soluções entrando como arquivos do aluno;
-- a referência vence todos os desafios, e um emissor que nunca volta o RTO ao inicial perde o prazo.
+- every checkpoint's reference solution passes all tests and its starter code fails;
+- 34 plausible wrong answers (4 to 8 per checkpoint) fail at least one test in each language;
+- an infinite loop times out only the test it runs in;
+- all four scenarios and all four challenges run with the reference solutions loaded as student files;
+- the reference passes every challenge, while a sender that never resets RTO misses the deadline;
+- both languages have the same checkpoints, hints, tests, and chapter sections, the same starter and solution code apart from comments, no Portuguese left in the English text, and no English in the Portuguese prose.
 
-Há também dois scripts em Node, que rodam a mesma pilha fora do app:
+Two Node scripts also run the same stack outside the app:
 
 ```bash
 node tools/check.mjs sender -v
@@ -127,31 +129,31 @@ node tools/check.mjs sender -v
 node tools/sim.mjs perda desafio-rush
 ```
 
-O `check.mjs` roda os testes de um checkpoint com a solução e com o código inicial. O `sim.mjs` roda cenários e resume cada execução.
+`check.mjs` runs a checkpoint's tests against both the solution and the starter code. `sim.mjs` runs scenarios and summarizes each execution.
 
-## Como é feito
+## Architecture
 
-- **SwiftUI** com a linguagem visual do macOS 26: `NavigationSplitView`, inspector translúcido de altura inteira, botões em vidro (`.glass`, `GlassEffectContainer`) e barra de ferramentas transparente. Os gráficos do Emissor são desenhados em `Canvas`.
-- **AppKit** onde o SwiftUI não chega: o editor de código (`NSTextView` com régua de linhas e destaque de TypeScript).
-- **JavaScriptCore** roda a pilha e o motor da rede. O TypeScript perde os tipos com o [Sucrase](https://github.com/alangpierce/sucrase) (MIT, empacotado em `Resources/js/sucrase.js`). Um watchdog (`JSContextGroupSetExecutionTimeLimit`) corta laços infinitos do código do aluno.
-- **Ícone** no formato do Icon Composer (`Icon/AppIcon.icon`): um diagrama de sequência em vidro, com o SYN, o ack de volta e os dados cruzando entre as duas linhas de vida. O `build.sh` o compila com `actool`.
-- **TCPCore** é a parte testável: a ponte com o JavaScriptCore, os checkpoints, a leitura da simulação e o traçado do emissor.
+- **SwiftUI** with macOS 26's visual language: `NavigationSplitView`, full-height translucent inspector, glass controls (`.glass`, `GlassEffectContainer`), and unified toolbar. Sender charts are drawn with `Canvas`.
+- **AppKit** where SwiftUI doesn't reach: the code editor (`NSTextView` with line-number ruler and TypeScript highlighting).
+- **JavaScriptCore** runs the stack and network engine. TypeScript is stripped with [Sucrase](https://github.com/alangpierce/sucrase) (MIT, bundled in `Resources/js/sucrase.js`). A watchdog (`JSContextGroupSetExecutionTimeLimit`) breaks infinite loops in student code.
+- **Icon** in Icon Composer format (`Icon/AppIcon.icon`): a glass sequence diagram with SYN, ACK, and data crossing two lifelines, compiled by `actool` in `build.sh`.
+- **TCPCore** is the testable core: JavaScriptCore bridge, checkpoints, simulation parser, and sender trace.
 
 ```
 Sources/
-  TCPCore/       ponte com o JavaScriptCore, checkpoints, simulação, desafios
-  TCPDoZero/     o app: boas-vindas, checkpoints, rede de bolso, emissor, desafios
+  TCPCore/         JavaScriptCore bridge, checkpoints, simulation, challenges, language
+  BuildYourTCP/    SwiftUI app: welcome, checkpoints, pocket network, sender, challenges
 Resources/
-  js/            stack.ts (a pilha de referência), net.ts (o motor), harness.ts (os testes)
-  checkpoints/   um diretório por peça: enunciado, código inicial e testes
-  readings/      os capítulos de Fundamentos
-Tests/           testes do TCPCore
-tools/           check.mjs e sim.mjs, para rodar a pilha no Node
-Icon/            o ícone (.icon com as camadas em SVG) e os scripts que o geram e compilam
+  js/              stack.ts (reference stack), net.ts (engine), harness.ts (test runner)
+  en/              English checkpoints (6) and Fundamentals readings (5)
+  pt/              Portuguese checkpoints (6) and Fundamentals readings (5)
+Tests/             TCPCore test suite
+tools/             check.mjs and sim.mjs to run the stack in Node
+Icon/              AppIcon.icon layered SVGs and build scripts
 ```
 
-O `gotchas.md` registra as armadilhas encontradas no caminho, do JavaScriptCore ao SwiftUI.
+`gotchas.md` documents the pitfalls encountered along the way, from JavaScriptCore to SwiftUI.
 
-## Licença
+## License
 
 [MIT](LICENSE)

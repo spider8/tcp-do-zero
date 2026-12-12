@@ -95,8 +95,11 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
   `./build.sh run -route sender` (ou `checkpoint:<id>`, `reading:<id>`, `challenges`).
 - Para conferir uma aparência sem mexer nos Ajustes do Sistema, some `-appearance light`
   (ou `dark`, `light-hc`, `dark-hc`) aos argumentos. `-AppleInterfaceStyle` não funciona.
-- O progresso fica em `~/Library/Application Support/TCPdoZero/progresso.json`, e é de quem usa
-  o app: não apague nem escreva nele para testar. `-test starter|solution|<arquivo.ts>` roda os
+- O progresso fica em `~/Library/Application Support/TCPdoZero/`, um arquivo por idioma
+  (`progresso.json` em português, o de sempre; `progress-en.json` em inglês), e é de quem usa
+  o app: não apague nem escreva nele para testar. A pasta e o `CFBundleIdentifier`
+  (`local.learn.tcp-do-zero`) continuam com o nome antigo de propósito, mesmo com o app
+  chamado Build Your TCP: trocar qualquer um dos dois perde o progresso de quem já usa. `-test starter|solution|<arquivo.ts>` roda os
   testes do checkpoint aberto (ou os desafios, ou "Minhas peças" na rede) com o progresso num
   arquivo temporário. É o jeito de ver o painel de testes, a fita e os desafios vencidos sem
   clicar em nada.
@@ -148,9 +151,14 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
 - As capturas do README são PNG de 1440 px de largura (`sips -Z 1440` sobre a foto Retina de
   2880 px, que passava de 1 MB). JPEG não serve: não tem transparência, e os cantos
   arredondados da janela saem com um fundo branco em volta. Elas saem da VM, com
-  `~/polimento/tcp.sh <argumentos>` e `~/polimento/foto.sh <nome> 'TCP do zero'`; a do
-  checkpoint usa `-test` com uma peça que falha em parte dos testes, a do emissor
-  `-scenario perda -step 64`, a da rede `-step 30`.
+  `~/polimento/build-your-tcp/shoot.sh <en|pt-BR>/<nome> -lang <en|pt> -appearance dark
+  <argumentos>` (abre o app em 1440×900, fotografa a janela "Build Your TCP" e reduz com
+  `sips`). A do checkpoint usa `-route checkpoint:reassembler -test` com
+  `reassembler-partial.ts` (ou `reassembler-parcial.ts`), que falha em 5 de 16 testes; a do
+  emissor `-route sender -scenario perda -step 64`; a da rede `-route network -scenario perda
+  -step 30`; a dos desafios `-route challenges -test solution`; a do capítulo
+  `-route reading:conexao`. Tire a pasta de progresso da VM do caminho antes, senão o
+  português aparece com contadores que o inglês não tem.
 
 - **Confira também com "Aumentar contraste" do sistema ligado**, não só com `-appearance
   light-hc`: o azul da seleção escurece e a borda suave de rolagem some. Ícones e selos com
@@ -163,3 +171,24 @@ passa sobre cartões: texto que informa algo vai em `Theme.secondary`.
   ícone também: ele não herda o estilo do `Label`, nem obedece a `.tint`. Fora da seleção o
   modificador não mexe em nada, para a cor do sistema continuar valendo. Só se vê com o
   sistema da VM no escuro; `-appearance dark` sozinho mostra o mesmo defeito.
+
+## Dois idiomas
+
+- **O idioma padrão sai de `Locale.preferredLanguages`, e dá para testar sem mexer nos Ajustes:**
+  `-AppleLanguages '(pt-BR)'` nos argumentos muda os idiomas preferidos só daquele app. Sem
+  `appLanguage` gravado e sem `-lang`, o app tem que abrir em português.
+- **Os menus do sistema (File, Edit, View, Window, Help) seguem o idioma do macOS, não o do
+  app.** Só os itens que o app cria trocam ao vivo ("Network"/"Rede", "Language"/"Idioma",
+  Zerar o progresso). Não é defeito.
+- **O mesmo texto em inglês é mais comprido e empurra a barra de ferramentas.** Na janela
+  mínima, "Run Tests ⌘↩" ia para o menu de excesso (`»`); em português era o caminho
+  "Construa sua pilha › …". Confira a janela mínima nos dois idiomas, e quando a coluna do
+  meio tem menos de 640 pt o caminho mostra só o título.
+- **`\b` do Regex do Swift usa limites de palavra do Unicode, e `app.t(` não tem limite entre o
+  ponto e o `t`** (como em "e.g"). O teste que lê os pares `t("inglês", "português")` do
+  código achava zero pares. Use uma classe explícita (`[.\s(]t\(`).
+- **`Regex` não é `Sendable`:** uma `let` global com regex não compila nos testes em Swift 6.
+  Use uma propriedade computada.
+- **A solução vem de `stack.ts`, que é um só para os dois idiomas.** Os comentários dentro de
+  um checkpoint vão em pares `// en:` e `// pt:`; `CheckpointBook.section` deixa só a linha
+  do idioma. Comentário sem etiqueta aparece igual nos dois.
