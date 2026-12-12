@@ -1,5 +1,7 @@
-/* Peças de referência da pilha, na ordem dos checkpoints do CS 144.
-   O aluno troca cada uma pela sua; o motor (net.ts) só usa os métodos públicos. */
+/* Reference stack pieces, in CS 144 checkpoint order.
+   The student swaps each one for their own; the engine (net.ts) uses only public methods.
+   Comments inside a checkpoint are shown as the solution, so they come in pairs: the app
+   keeps the `// en:` or `// pt:` line for the selected language and drops the other. */
 
 type Wrap32 = number;
 
@@ -133,7 +135,8 @@ function wrap(n: number, zeroPoint: Wrap32): Wrap32 {
   return (zeroPoint + (n % TWO_32)) % TWO_32;
 }
 
-/* De todos os números absolutos que dão este Wrap32, o mais perto do checkpoint. */
+// en: Of all the absolute numbers that wrap to this Wrap32, the one closest to checkpoint.
+// pt: De todos os números absolutos que dão este Wrap32, o mais perto do checkpoint.
 function unwrap(w: Wrap32, zeroPoint: Wrap32, checkpoint: number): number {
   const offset = (w - zeroPoint + TWO_32) % TWO_32;
   const turns = Math.max(0, Math.round((checkpoint - offset) / TWO_32));
@@ -190,7 +193,8 @@ class TCPSender {
   }
 
   push(transmit: (m: TCPSenderMessage) => void): void {
-    /* Janela zero vale 1: um byte de sondagem descobre quando ela abre de novo. */
+    // en: Zero window counts as 1: a 1-byte probe finds out when it opens again.
+    // pt: Janela zero vale 1: um byte de sondagem descobre quando ela abre de novo.
     const rightEdge = this.acked + Math.max(this.window, 1);
     while (this.next < rightEdge && !this.finSent) {
       const msg = this.makeEmptyMessage();
@@ -224,9 +228,11 @@ class TCPSender {
       return;
     }
     const ack = msg.ackno === null ? null : unwrap(msg.ackno, this.isn, this.next);
-    // Um ack do que nunca foi enviado é lixo: a mensagem inteira é ignorada, janela inclusive.
+    // en: An ack for data never sent is garbage: ignore the whole message, window included.
+    // pt: Um ack do que nunca foi enviado é lixo: a mensagem inteira é ignorada, janela inclusive.
     if (ack !== null && ack > this.next) return;
-    // Um ack repetido ainda traz a janela atual; é assim que uma janela zero volta a abrir.
+    // en: A duplicate ack still carries the current window; that is how a zero window reopens.
+    // pt: Um ack repetido ainda traz a janela atual; é assim que uma janela zero volta a abrir.
     this.window = msg.windowSize;
     if (ack === null || ack <= this.acked) return;
     this.acked = ack;
@@ -261,7 +267,8 @@ class TCPSender {
   sequenceNumbersInFlight(): number { return this.next - this.acked; }
   consecutiveRetransmissions(): number { return this.retransmissions; }
 
-  /* Opcional: o que a tela do emissor mostra além da interface pública. */
+  // en: Optional: what the Sender screen shows beyond the public interface.
+  // pt: Opcional: o que a tela do emissor mostra além da interface pública.
   inspect() {
     return { rto: this.rto, timerRunning: this.timerRunning, timerElapsed: this.elapsed };
   }
@@ -339,7 +346,8 @@ class NetworkInterface {
         this.requested.set(ip, age + ms);
         continue;
       }
-      /* Ninguém respondeu: desiste dos datagramas e deixa perguntar de novo. */
+      // en: Nobody answered: drop the waiting datagrams and allow asking again.
+      // pt: Ninguém respondeu: desiste dos datagramas e deixa perguntar de novo.
       this.requested.delete(ip);
       this.waiting.delete(ip);
     }
@@ -382,7 +390,8 @@ class Router {
   private match(dst: number): Route | null {
     let best: Route | null = null;
     for (const r of this.routes) {
-      /* Deslocar 32 bits em JavaScript não zera o número: o prefixo /0 casa com tudo à parte. */
+      // en: Shifting by 32 bits in JavaScript does not zero the number: /0 matches everything, as its own case.
+      // pt: Deslocar 32 bits em JavaScript não zera o número: o prefixo /0 casa com tudo à parte.
       const hit = r.length === 0 || (dst ^ r.prefix) >>> (32 - r.length) === 0;
       if (hit && (!best || r.length > best.length)) best = r;
     }

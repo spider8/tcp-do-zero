@@ -91,19 +91,19 @@ public final class NetworkRunner: @unchecked Sendable {
         self.sources = sources
     }
 
-    public func run(scenario: String, files: [SourceFile] = []) async -> SimulationOutcome {
+    public func run(scenario: String, files: [SourceFile] = [], language: AppLanguage = .en) async -> SimulationOutcome {
         await withCheckedContinuation { continuation in
             queue.async {
-                continuation.resume(returning: self.execute(scenario: scenario, files: files))
+                continuation.resume(returning: self.execute(scenario: scenario, files: files, language: language))
             }
         }
     }
 
-    /// Só a compilação, para mostrar erros de sintaxe enquanto o aluno digita.
-    public func check(_ file: SourceFile) async -> CompileError? {
+    /// Compiles only, to report syntax errors while editing.
+    public func check(_ file: SourceFile, language: AppLanguage = .en) async -> CompileError? {
         await withCheckedContinuation { continuation in
             queue.async {
-                if case .failure(let error) = self.strip(file) {
+                if case .failure(let error) = self.strip(file, language: language) {
                     continuation.resume(returning: error)
                 } else {
                     continuation.resume(returning: nil)
@@ -123,7 +123,7 @@ public final class NetworkRunner: @unchecked Sendable {
         return ctx
     }
 
-    func strip(_ file: SourceFile) -> Result<String, CompileError> {
+    func strip(_ file: SourceFile, language: AppLanguage = .en) -> Result<String, CompileError> {
         let ctx = compilerContext()
         ctx.exception = nil
         if let js = ctx.objectForKeyedSubscript("__tsStrip").call(withArguments: [file.code]),
@@ -132,7 +132,7 @@ public final class NetworkRunner: @unchecked Sendable {
         }
         let e = ctx.exception
         ctx.exception = nil
-        let raw = e?.objectForKeyedSubscript("message")?.toString() ?? "erro de sintaxe"
+        let raw = e?.objectForKeyedSubscript("message")?.toString() ?? language.t("syntax error", "erro de sintaxe")
         let message = raw.replacingOccurrences(of: #"\s*\(\d+:\d+\)\s*$"#, with: "", options: .regularExpression)
         let line = e?.objectForKeyedSubscript("loc")?.objectForKeyedSubscript("line")
         return .failure(CompileError(
@@ -158,7 +158,7 @@ public final class NetworkRunner: @unchecked Sendable {
     private func appSource(_ name: String, _ code: String) -> String {
         switch strip(SourceFile(name: name, code: code)) {
         case .success(let js): return js
-        case .failure(let error): fatalError("\(name).ts não compila: \(error.message), linha \(error.line ?? 0)")
+        case .failure(let error): fatalError("\(name).ts failed to compile: \(error.message), line \(error.line ?? 0)")
         }
     }
 
@@ -170,10 +170,10 @@ public final class NetworkRunner: @unchecked Sendable {
 
     // MARK: Execução
 
-    private func execute(scenario: String, files: [SourceFile]) -> SimulationOutcome {
+    private func execute(scenario: String, files: [SourceFile], language: AppLanguage) -> SimulationOutcome {
         var programs: [(name: String, js: String)] = []
         for file in files {
-            switch strip(file) {
+            switch strip(file, language: language) {
             case .success(let js): programs.append((file.name, js))
             case .failure(let error): return .compileFailed(error)
             }
@@ -188,7 +188,7 @@ public final class NetworkRunner: @unchecked Sendable {
         context.evaluateScript(engine.stack, withSourceURL: URL(string: "stack.ts"))
         context.evaluateScript(engine.net, withSourceURL: URL(string: "net.ts"))
         if let e = context.exception {
-            fatalError("o motor não carregou: \(e)")
+            fatalError("engine failed to load: \(e)")
         }
         context.evaluateScript("var __user = [];")
 
@@ -202,18 +202,18 @@ public final class NetworkRunner: @unchecked Sendable {
         }
 
         let run = context.objectForKeyedSubscript("__net").objectForKeyedSubscript("run")!
-        let result = run.call(withArguments: [scenario, context.objectForKeyedSubscript("__user") as Any])
+        let result = run.call(withArguments: [scenario, context.objectForKeyedSubscript("__user") as Any, language.rawValue])
         if watchdog.fired { return .timeout }
         if let e = context.exception {
-            return .failed("o motor falhou fora da simulação: \(e)")
+            return .failed(language.t("the engine failed outside the simulation: \(e)", "o motor falhou fora da simulação: \(e)"))
         }
         guard let text = result?.toString(), let data = text.data(using: .utf8) else {
-            return .failed("o motor não devolveu o registro")
+            return .failed(language.t("the engine did not return a simulation log", "o motor não devolveu o registro"))
         }
         do {
             return .finished(try JSONDecoder().decode(Simulation.self, from: data))
         } catch {
-            return .failed("o registro não decodifica: \(error)")
+            return .failed(language.t("the simulation log failed to decode: \(error)", "o registro não decodifica: \(error)"))
         }
     }
 

@@ -54,8 +54,8 @@ public struct CheckpointBook: Sendable {
         return checkpoints[i - 1]
     }
 
-    public static func load(from resources: URL, stack: String) throws -> CheckpointBook {
-        let folder = resources.appendingPathComponent("checkpoints")
+    public static func load(from resources: URL, stack: String, language: AppLanguage = .en) throws -> CheckpointBook {
+        let folder = language.resourceDirectory(base: resources).appendingPathComponent("checkpoints")
         let ids = try FileManager.default.contentsOfDirectory(atPath: folder.path)
             .filter { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).appendingPathComponent("checkpoint.json").path) }
         let checkpoints = try ids.map { id in
@@ -73,21 +73,27 @@ public struct CheckpointBook: Sendable {
                 view: meta.view ?? .steps,
                 starter: try String(contentsOf: dir.appendingPathComponent("starter.ts"), encoding: .utf8),
                 tests: try String(contentsOf: dir.appendingPathComponent("tests.ts"), encoding: .utf8),
-                solution: try section(of: stack, checkpoint: meta.number)
+                solution: try section(of: stack, checkpoint: meta.number, language: language)
             )
         }
         return CheckpointBook(checkpoints: checkpoints.sorted { $0.number < $1.number })
     }
 
-    /// O trecho entre `/* ---------- Checkpoint N ---------- */` e o próximo marcador.
-    static func section(of stack: String, checkpoint number: Int) throws -> String {
+    /// O trecho entre `/* ---------- Checkpoint N ---------- */` e o próximo marcador, com os
+    /// comentários no idioma pedido: fica a linha `// en:` ou `// pt:`, sem a etiqueta.
+    static func section(of stack: String, checkpoint number: Int, language: AppLanguage) throws -> String {
         let marker = /\/\* -+ Checkpoint (\d+) -+ \*\/\n/
         let marks = stack.matches(of: marker)
         guard let i = marks.firstIndex(where: { Int($0.output.1) == number }) else {
             throw LoadError.missingSection(number)
         }
         let end = i + 1 < marks.count ? marks[i + 1].range.lowerBound : stack.endIndex
-        return stack[marks[i].range.upperBound..<end].trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+        let tagged = /^(\s*)\/\/ (en|pt): (.*)$/
+        let lines = stack[marks[i].range.upperBound..<end].split(separator: "\n", omittingEmptySubsequences: false).compactMap { line -> String? in
+            guard let match = line.wholeMatch(of: tagged) else { return String(line) }
+            return match.output.2 == language.rawValue ? "\(match.output.1)// \(match.output.3)" : nil
+        }
+        return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
     }
 
     public enum LoadError: Error {

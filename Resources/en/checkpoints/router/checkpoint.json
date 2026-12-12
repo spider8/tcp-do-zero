@@ -1,0 +1,23 @@
+{
+  "number": 6,
+  "title": "Router",
+  "concept": "longest-prefix match and TTL",
+  "pieces": ["Router"],
+  "summary": "A router connects multiple networks, one per interface, and decides which interface each incoming datagram should leave through. Write `Router`: its constructor receives the list of interfaces (each a ready-to-use `NetworkInterface`) and maintains a routing table.\n\n`addRoute(prefix, prefixLength, nextHop, interfaceNum)` installs a route: destinations whose top `prefixLength` bits match `prefix` leave through interface `interfaceNum`. `nextHop` is the IP of the next router, or `null` when the network is directly attached to that interface — in that case the next hop is the datagram's own destination. `prefixLength` ranges from 0 (the default route, matching any destination) to 32 (a single host).\n\n`route()` drains `datagramsReceived()` on **every** interface and forwards each datagram using the matching route with the **longest prefix**, regardless of insertion order. If no route matches, the datagram is dropped.\n\nBefore forwarding, the router decrements `ttl` by 1. A datagram arriving with `ttl` 1 or 0 would die here: drop it, never forward with `ttl` 0. To send, call `sendDatagram(dgram, nextHop)` on the chosen interface; ARP is handled there.",
+  "hints": [
+    "Scan all routes and keep the matching one with the largest `prefixLength`. The first matching route is not always the right one.",
+    "Compare numbers, not strings: `ipToNumber` turns an address into a 32-bit number, and only the top `prefixLength` bits matter.",
+    "`(a ^ b) >>> (32 - len)` is 0 when the top `len` bits of `a` and `b` match. But in JavaScript `>>> 32` shifts by 0 bits, not 32: handle the /0 route separately."
+  ],
+  "reading": {
+    "title": "Longest prefix wins",
+    "text": "A host asks only one question: is the destination on my own network? If not, it sends to the gateway. The router is that gateway, and it has several outgoing interfaces to choose from. r1's table holds four routes, deliberately installed out of order: the default `0.0.0.0/0` and `192.168.0.0/16`, both pointing toward the ISP via eth2, `10.0.0.0/24` on eth0, and `192.168.7.0/24` on eth1.\n\nDestination 192.168.7.10 matches three of them. The /24 is the most specific and the only one that actually leads to web; the /16 and /0 are broader catch-alls. A router that takes the first matching route sends bia's traffic for web out to the ISP, where nobody answers. Meanwhile 8.8.8.8 matches only /0 and properly heads to 172.16.0.2 out eth2.\n\nTTL protects against routing loops. Each router subtracts 1, and a datagram arriving with 1 is dropped. ana sends with TTL 64 and web receives 63, because only r1 sits in between. If a broken table ever looped packets in a circle, TTL would kill them in at most 64 hops.",
+    "rules": [
+      "The matching route with the longest prefix wins, not the first one added.",
+      "The /0 route matches every destination.",
+      "When `nextHop` is null, the next hop is the datagram's destination IP.",
+      "TTL 1 or 0 on arrival: drop. Otherwise decrement TTL by 1 before forwarding.",
+      "With no matching route, drop the datagram silently."
+    ]
+  }
+}

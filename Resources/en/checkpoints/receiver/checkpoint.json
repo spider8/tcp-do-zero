@@ -1,0 +1,24 @@
+{
+  "number": 2,
+  "title": "TCPReceiver",
+  "concept": "32-bit sequence numbers, acks, and window",
+  "pieces": ["wrap", "unwrap", "TCPReceiver"],
+  "summary": "In the TCP header, every byte has a 32-bit sequence number starting at an arbitrary value, the **ISN**, and wrapping around at 2³². Inside the stack it is much easier to count from 0 without wrapping: the **absolute** sequence number. `wrap(n, zeroPoint)` converts absolute `n` to a `Wrap32`: it adds `zeroPoint` (the ISN) modulo 2³². `unwrap(w, zeroPoint, checkpoint)` goes the other way: many absolute numbers, spaced by 2³², map to the same `w`, and the answer is the one closest to `checkpoint`, above or below it, never negative.\n\nThe same bytes have three numbering schemes. SYN occupies absolute 0, the first data byte is 1, and FIN is the absolute number right after the last byte. The stream index used by `Reassembler` starts at 0 on the first data byte: it is the absolute number minus 1.\n\n`TCPReceiver` receives a `Reassembler` and the `ByteStream` it writes into. `receive(msg)` records the ISN from the first segment with SYN and ignores everything arriving before it, except RST. After that, each segment becomes an `insert` into `Reassembler`, with FIN as the last substring flag. A segment without SYN whose `seqno` equals the ISN is ignored: that number belongs to SYN. A segment with `RST` sets an error on the `ByteStream` (`setError`), even if it arrives before SYN.\n\n`send()` tells the peer what the receiver expects. `ackno` is `null` before SYN; afterward it is the `Wrap32` of the next expected absolute sequence number, counting SYN, the bytes already written to `ByteStream`, and FIN — the last one **only after `ByteStream` has closed**. `windowSize` is `ByteStream`'s available capacity, capped at 65535: the peer may send from `ackno` up to, excluding, `ackno + windowSize`. `RST` is `true` when `ByteStream` has an error; `ackno` and window continue to be computed as usual, and before SYN `ackno` remains `null`.",
+  "hints": [
+    "The receiver only needs to store the ISN. Everything else (how many bytes were written, whether it closed, how much space remains) is already tracked by `ByteStream`.",
+    "In `unwrap`, first find the offset from `zeroPoint` to `w` within one wrap, between 0 and 2³² − 1. The candidates are that offset plus an integer number of wraps; pick the number of wraps closest to `checkpoint`, clamped at 0.",
+    "In `receive`, a good `checkpoint` is the next expected absolute number, `bytesPushed() + 1`. The stream index is absolute minus 1, except on a SYN segment where data starts at the absolute number right after `seqno`."
+  ],
+  "reading": {
+    "title": "What is missing and what fits",
+    "text": "The receiver answers two questions in every outgoing segment: which byte is missing first, the `ackno`, and how many bytes still fit, the window. The ack is **cumulative**: it states how far everything has arrived contiguously, never what arrived after a gap. In Mid-stream loss, web receives the piece starting at 2001 and replies 1001, the same ack as before. Only after the retransmission does the ack jump to 3002, counting SYN, all 3,000 bytes, and FIN.\n\nThe 32-bit header field wraps around. ana starts at ISN 4294966796, 500 below 2³², so the segment at absolute 1001 goes on the wire with `seqno` 501. That is why the receiver saves the ISN and converts every `seqno` to absolute with `unwrap`, using the next expected byte as reference: out of infinitely many candidates, the right one is closest to where the conversation is.\n\nThe receiver never speaks on its own. The connection asks for its reply whenever it sends a segment, and sends an ack whenever anything occupying sequence space arrives. In Full window, web reads 500 bytes every 250 ms, but ana only learns about the freed space when it sends something and an ack comes back.",
+    "rules": [
+      "The ISN comes from the first segment with SYN; before it, nothing counts.",
+      "The ack points to the first missing byte, never past a gap.",
+      "FIN only enters the ack after `ByteStream` has closed.",
+      "The window is `ByteStream`'s free capacity, capped at 65535.",
+      "An RST sets an error even before SYN; ack and window are unaffected by it.",
+      "To unwrap a `seqno`, use the next expected absolute number as checkpoint."
+    ]
+  }
+}

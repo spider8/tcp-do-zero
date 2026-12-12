@@ -65,10 +65,14 @@ var __net = (() => {
   const seqLen = sequenceLength;
   const ipNum = ipToNumber;
 
+  let lang: 'en' | 'pt' = 'en';
+  const t = (en: string, pt: string) => (lang === 'pt' ? pt : en);
+
   const INITIAL_RTO = 1000;
   const CAPACITY = 32000;
   const MAX_RETX = 8;
-  const TEXT = 'Quem quer aprender TCP manda bytes por uma rede de verdade e confere cada um que chega. ';
+  const TEXT_EN = 'Anyone who wants to learn TCP sends bytes across a real network and checks every one that arrives. ';
+  const TEXT_PT = 'Quem quer aprender TCP manda bytes por uma rede de verdade e confere cada um que chega. ';
 
   const ISN: Record<string, number> = { ana: 4294966796, bia: 3000000000, web: 1204555300 };
 
@@ -84,9 +88,9 @@ var __net = (() => {
     if (!ok) throw new ContractError(piece, message);
   }
 
-  /* 3000 bytes como a tela escreve em toda parte: "3.000 B". */
+  /* 3000 bytes formatted for the active language: "3,000 B" (en) or "3.000 B" (pt). */
   function bytes(n: number): string {
-    return String(n).replace(/\B(?=(\d{3})+$)/g, '.') + ' B';
+    return String(n).replace(/\B(?=(\d{3})+$)/g, t(',', '.')) + ' B';
   }
 
   function clone<T>(x: T): T {
@@ -102,63 +106,65 @@ var __net = (() => {
     return prefixOf(a, length) === prefixOf(b, length);
   }
 
-  const SCENARIOS: Record<string, Scenario> = {
-    handshake: {
-      title: 'Handshake',
-      limit: 3000,
-      flows: [{ client: 'ana', server: 'web', port: 80, bytes: 24, at: 0 }],
-    },
-    perda: {
-      title: 'Perda no meio',
-      limit: 8000,
-      flows: [{ client: 'ana', server: 'web', port: 80, bytes: 3000, at: 0 }],
-      lose: (v, ctx) =>
-        ctx.link === 'wan' && ctx.from === 'r1' && v.tcp?.relSeq === 1001 && v.tcp.len > 0 && !v.tcp.retransmit,
-    },
-    janela: {
-      title: 'Janela cheia',
-      limit: 20000,
-      flows: [{ client: 'ana', server: 'web', port: 80, bytes: 6000, at: 0, capacity: 2000, readChunk: 500, readEvery: 250 }],
-    },
-    roteamento: {
-      title: 'Roteamento',
-      limit: 6000,
-      flows: [
-        { client: 'bia', server: 'web', port: 80, bytes: 2000, at: 0 },
-        { client: 'ana', server: 'provedor', dstIp: '8.8.8.8', port: 80, bytes: 100, at: 50, expectFailure: true },
-      ],
-    },
+  function makeScenarios(): Record<string, Scenario> {
+    return {
+      handshake: {
+        title: 'Handshake',
+        limit: 3000,
+        flows: [{ client: 'ana', server: 'web', port: 80, bytes: 24, at: 0 }],
+      },
+      perda: {
+        title: t('Mid-stream loss', 'Perda no meio'),
+        limit: 8000,
+        flows: [{ client: 'ana', server: 'web', port: 80, bytes: 3000, at: 0 }],
+        lose: (v, ctx) =>
+          ctx.link === 'wan' && ctx.from === 'r1' && v.tcp?.relSeq === 1001 && v.tcp.len > 0 && !v.tcp.retransmit,
+      },
+      janela: {
+        title: t('Full window', 'Janela cheia'),
+        limit: 20000,
+        flows: [{ client: 'ana', server: 'web', port: 80, bytes: 6000, at: 0, capacity: 2000, readChunk: 500, readEvery: 250 }],
+      },
+      roteamento: {
+        title: t('Routing', 'Roteamento'),
+        limit: 6000,
+        flows: [
+          { client: 'bia', server: 'web', port: 80, bytes: 2000, at: 0 },
+          { client: 'ana', server: t('isp', 'provedor'), dstIp: '8.8.8.8', port: 80, bytes: 100, at: 50, expectFailure: true },
+        ],
+      },
 
-    /* Os desafios: a pilha inteira sob condições piores que as dos testes. */
-    'desafio-perdas': {
-      title: 'Link ruim',
-      limit: 120000,
-      flows: [{ client: 'ana', server: 'web', port: 80, bytes: 65536, at: 0 }],
-      lose: (v, ctx) => ctx.link === 'wan' && !!v.tcp && chance(v.id) < 0.2,
-    },
-    'desafio-leitor': {
-      title: 'Leitor lento',
-      limit: 60000,
-      flows: [{ client: 'ana', server: 'web', port: 80, bytes: 12000, at: 0, capacity: 800, readChunk: 100, readEvery: 100 }],
-    },
-    'desafio-rush': {
-      title: 'Hora do rush',
-      limit: 60000,
-      flows: [
-        { client: 'ana', server: 'web', port: 80, bytes: 20000, at: 0 },
-        { client: 'bia', server: 'web', port: 80, bytes: 20000, at: 0 },
-      ],
-      lose: (v, ctx) => ctx.link === 'wan' && !!v.tcp && chance(v.id) < 0.15,
-    },
-    'desafio-rajada': {
-      title: 'Rajada',
-      limit: 60000,
-      flows: [{ client: 'ana', server: 'web', port: 80, bytes: 10000, at: 0 }],
-      lose: (v, ctx) =>
-        ctx.link === 'wan' && ctx.from === 'r1' && !!v.tcp && v.tcp.len > 0 && !v.tcp.retransmit &&
-        v.tcp.relSeq! >= 2001 && v.tcp.relSeq! < 7001,
-    },
-  };
+      /* Challenges: the full stack under harsher conditions than unit tests. */
+      'desafio-perdas': {
+        title: t('Lossy link', 'Link ruim'),
+        limit: 120000,
+        flows: [{ client: 'ana', server: 'web', port: 80, bytes: 65536, at: 0 }],
+        lose: (v, ctx) => ctx.link === 'wan' && !!v.tcp && chance(v.id) < 0.2,
+      },
+      'desafio-leitor': {
+        title: t('Slow reader', 'Leitor lento'),
+        limit: 60000,
+        flows: [{ client: 'ana', server: 'web', port: 80, bytes: 12000, at: 0, capacity: 800, readChunk: 100, readEvery: 100 }],
+      },
+      'desafio-rush': {
+        title: t('Rush hour', 'Hora do rush'),
+        limit: 60000,
+        flows: [
+          { client: 'ana', server: 'web', port: 80, bytes: 20000, at: 0 },
+          { client: 'bia', server: 'web', port: 80, bytes: 20000, at: 0 },
+        ],
+        lose: (v, ctx) => ctx.link === 'wan' && !!v.tcp && chance(v.id) < 0.15,
+      },
+      'desafio-rajada': {
+        title: t('Burst', 'Rajada'),
+        limit: 60000,
+        flows: [{ client: 'ana', server: 'web', port: 80, bytes: 10000, at: 0 }],
+        lose: (v, ctx) =>
+          ctx.link === 'wan' && ctx.from === 'r1' && !!v.tcp && v.tcp.len > 0 && !v.tcp.retransmit &&
+          v.tcp.relSeq! >= 2001 && v.tcp.relSeq! < 7001,
+      },
+    };
+  }
 
   /* Um sorteio que não muda entre execuções: o mesmo quadro tem sempre o mesmo destino. */
   function chance(n: number): number {
@@ -170,12 +176,18 @@ var __net = (() => {
 
   const logs: string[] = [];
   const console = (() => {
-    const out = (prefix: string) => (...args: any[]) => {
+    const out = (prefix: () => string) => (...args: any[]) => {
       if (logs.length >= 300) return;
       const text = args.map(a => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
-      logs.push(prefix + (text.length > 800 ? text.slice(0, 800) + '…' : text));
+      logs.push(prefix() + (text.length > 800 ? text.slice(0, 800) + '…' : text));
     };
-    return { log: out(''), info: out(''), debug: out(''), warn: out('aviso: '), error: out('erro: ') };
+    return {
+      log: out(() => ''),
+      info: out(() => ''),
+      debug: out(() => ''),
+      warn: out(() => t('warning: ', 'aviso: ')),
+      error: out(() => t('error: ', 'erro: ')),
+    };
   })();
 
   /* Cada arquivo do aluno devolve tudo o que está no escopo dele; só conta o que ele definiu. */
@@ -189,9 +201,10 @@ var __net = (() => {
     return out;
   }
 
-  function run(scenarioName: string, exports: Record<string, any>[]): string {
-    const scenario = SCENARIOS[scenarioName];
-    if (!scenario) throw new Error('Cenário desconhecido: ' + scenarioName);
+  function run(scenarioName: string, exports: Record<string, any>[], language?: string): string {
+    lang = language === 'pt' ? 'pt' : 'en';
+    const scenario = makeScenarios()[scenarioName];
+    if (!scenario) throw new Error(t('Unknown scenario: ', 'Cenário desconhecido: ') + scenarioName);
     const P: Pieces = { ...REF, ...merge(exports) };
     return JSON.stringify({ ...new Simulation(scenario, P).run(), logs });
   }
@@ -319,11 +332,11 @@ var __net = (() => {
       const lostAt = this.now + Math.max(1, Math.floor(link.latency / 2));
       const others = link.ends.filter(e => !(e.node === node && e.iface === iface));
       if (others.length === 0) {
-        this.schedule(lostAt, () => this.log.push({ t: this.now, kind: 'drop', frame: view.id, link: link.name, reason: 'ninguém do outro lado' }));
+        this.schedule(lostAt, () => this.log.push({ t: this.now, kind: 'drop', frame: view.id, link: link.name, reason: t('no one on the other side', 'ninguém do outro lado') }));
         return;
       }
       if (this.scenario.lose?.(view, { link: link.name, from: node })) {
-        this.schedule(lostAt, () => this.log.push({ t: this.now, kind: 'drop', frame: view.id, link: link.name, reason: 'perda no enlace' }));
+        this.schedule(lostAt, () => this.log.push({ t: this.now, kind: 'drop', frame: view.id, link: link.name, reason: t('link loss', 'perda no enlace') }));
         return;
       }
       for (const end of others) {
@@ -395,54 +408,82 @@ var __net = (() => {
   /* Contagens que vão para a tela precisam ser inteiros, ou o registro não decodifica. */
   function count(value: unknown, method: string): number {
     const piece = method.split('.')[0];
-    contract(Number.isInteger(value) && (value as number) >= 0, piece, method + '() devolveu ' + String(value) + '; precisa ser um inteiro ≥ 0.');
+    contract(
+      Number.isInteger(value) && (value as number) >= 0,
+      piece,
+      method + '() ' + t('returned ', 'devolveu ') + String(value) + t('; expected an integer ≥ 0.', '; precisa ser um inteiro ≥ 0.'),
+    );
     return value as number;
   }
 
   function checkFrame(frame: EthernetFrame, piece: string): void {
-    contract(!!frame && typeof frame === 'object', piece, piece + ' mandou um quadro que não é um objeto.');
-    contract(typeof frame.src === 'string' && typeof frame.dst === 'string', piece, piece + ' mandou um quadro sem src ou dst.');
-    contract(frame.type === 'ipv4' || frame.type === 'arp', piece, piece + " mandou um quadro com type '" + frame.type + "'; use 'ipv4' ou 'arp'.");
-    contract(!!frame.payload && typeof frame.payload === 'object', piece, piece + ' mandou um quadro sem payload.');
+    contract(!!frame && typeof frame === 'object', piece, piece + t(' sent a frame that is not an object.', ' mandou um quadro que não é um objeto.'));
+    contract(typeof frame.src === 'string' && typeof frame.dst === 'string', piece, piece + t(' sent a frame missing src or dst.', ' mandou um quadro sem src ou dst.'));
+    contract(
+      frame.type === 'ipv4' || frame.type === 'arp',
+      piece,
+      piece + t(" sent a frame with type '", " mandou um quadro com type '") + frame.type + t("'; use 'ipv4' or 'arp'.", "'; use 'ipv4' ou 'arp'."),
+    );
+    contract(!!frame.payload && typeof frame.payload === 'object', piece, piece + t(' sent a frame without payload.', ' mandou um quadro sem payload.'));
   }
 
   const isU32 = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) < TWO_32;
 
-  function checkSenderMessage(m: TCPSenderMessage, piece = 'TCPSender', who = 'TCPSender transmitiu'): void {
-    contract(!!m && typeof m === 'object', piece, who + ' algo que não é uma mensagem do emissor.');
-    contract(isU32(m.seqno), piece, who + ' seqno ' + m.seqno + ': precisa ser um inteiro de 0 a 2³² − 1.');
-    contract(typeof m.payload === 'string', piece, who + ' um payload que não é texto.');
-    contract(m.payload.length <= MAX_PAYLOAD_SIZE, piece, who + ' ' + m.payload.length + ' bytes num segmento; o máximo é ' + MAX_PAYLOAD_SIZE + '.');
+  function checkSenderMessage(m: TCPSenderMessage, piece = 'TCPSender', who = t('TCPSender transmitted', 'TCPSender transmitiu')): void {
+    contract(!!m && typeof m === 'object', piece, who + t(' something that is not a sender message.', ' algo que não é uma mensagem do emissor.'));
+    contract(isU32(m.seqno), piece, who + ' seqno ' + m.seqno + t(': must be an integer from 0 to 2³² − 1.', ': precisa ser um inteiro de 0 a 2³² − 1.'));
+    contract(typeof m.payload === 'string', piece, who + t(' a payload that is not a string.', ' um payload que não é texto.'));
+    contract(
+      m.payload.length <= MAX_PAYLOAD_SIZE,
+      piece,
+      who + ' ' + m.payload.length + t(' bytes in one segment; maximum is ', ' bytes num segmento; o máximo é ') + MAX_PAYLOAD_SIZE + '.',
+    );
     for (const flag of ['SYN', 'FIN', 'RST'] as const) {
-      contract(typeof m[flag] === 'boolean', piece, who + ' ' + flag + ' = ' + m[flag] + '; os flags são true ou false.');
+      contract(typeof m[flag] === 'boolean', piece, who + ' ' + flag + ' = ' + m[flag] + t('; flags must be true or false.', '; os flags são true ou false.'));
     }
   }
 
-  function checkReceiverMessage(m: TCPReceiverMessage, piece = 'TCPReceiver', who = 'TCPReceiver.send() devolveu'): void {
-    contract(!!m && typeof m === 'object', piece, who + ' algo diferente de { ackno, windowSize, RST }.');
-    contract(m.ackno === null || isU32(m.ackno), piece, who + ' ackno ' + m.ackno + ': use null antes do SYN ou um inteiro de 0 a 2³² − 1.');
-    contract(Number.isInteger(m.windowSize) && m.windowSize >= 0 && m.windowSize <= 65535, piece, who + ' windowSize ' + m.windowSize + ': o campo tem 16 bits.');
-    contract(typeof m.RST === 'boolean', piece, who + ' RST = ' + m.RST + '; os flags são true ou false.');
+  function checkReceiverMessage(m: TCPReceiverMessage, piece = 'TCPReceiver', who = t('TCPReceiver.send() returned', 'TCPReceiver.send() devolveu')): void {
+    contract(!!m && typeof m === 'object', piece, who + t(' something other than { ackno, windowSize, RST }.', ' algo diferente de { ackno, windowSize, RST }.'));
+    contract(
+      m.ackno === null || isU32(m.ackno),
+      piece,
+      who + ' ackno ' + m.ackno + t(': use null before SYN or an integer from 0 to 2³² − 1.', ': use null antes do SYN ou um inteiro de 0 a 2³² − 1.'),
+    );
+    contract(
+      Number.isInteger(m.windowSize) && m.windowSize >= 0 && m.windowSize <= 65535,
+      piece,
+      who + ' windowSize ' + m.windowSize + t(': the field is 16 bits.', ': o campo tem 16 bits.'),
+    );
+    contract(typeof m.RST === 'boolean', piece, who + ' RST = ' + m.RST + t('; flags must be true or false.', '; os flags são true ou false.'));
   }
 
   /* O que passou pela interface e pelo roteador do aluno ainda precisa ser um quadro válido. */
   function checkPayload(frame: EthernetFrame, piece: string): void {
-    const who = piece + ' mandou um quadro com';
+    const who = piece + t(' sent a frame with', ' mandou um quadro com');
     if (frame.type === 'arp') {
       const a = frame.payload as ARPMessage;
-      contract(a.op === 'request' || a.op === 'reply', piece, who + " ARP de op '" + a.op + "'; use 'request' ou 'reply'.");
+      contract(
+        a.op === 'request' || a.op === 'reply',
+        piece,
+        who + t(" ARP op '", " ARP de op '") + a.op + t("'; use 'request' or 'reply'.", "'; use 'request' ou 'reply'."),
+      );
       for (const k of ['senderMac', 'senderIp', 'targetMac', 'targetIp'] as const) {
-        contract(typeof a[k] === 'string', piece, who + ' ARP sem ' + k + '.');
+        contract(typeof a[k] === 'string', piece, who + t(' ARP missing ', ' ARP sem ') + k + '.');
       }
       return;
     }
     const d = frame.payload as IPv4Datagram;
-    contract(typeof d.src === 'string' && typeof d.dst === 'string', piece, who + ' um datagrama sem src ou dst.');
-    contract(Number.isInteger(d.ttl) && d.ttl >= 0 && d.ttl <= 255, piece, who + ' TTL ' + d.ttl + '; o campo tem 8 bits.');
+    contract(typeof d.src === 'string' && typeof d.dst === 'string', piece, who + t(' a datagram missing src or dst.', ' um datagrama sem src ou dst.'));
+    contract(Number.isInteger(d.ttl) && d.ttl >= 0 && d.ttl <= 255, piece, who + ' TTL ' + d.ttl + t('; the field is 8 bits.', '; o campo tem 8 bits.'));
     const seg = d.payload;
-    contract(!!seg && typeof seg === 'object' && Number.isInteger(seg.srcPort) && Number.isInteger(seg.dstPort), piece, who + ' um datagrama sem o segmento TCP dentro.');
-    checkSenderMessage(seg.sender, piece, who + ' um segmento com');
-    checkReceiverMessage(seg.receiver, piece, who + ' um segmento com');
+    contract(
+      !!seg && typeof seg === 'object' && Number.isInteger(seg.srcPort) && Number.isInteger(seg.dstPort),
+      piece,
+      who + t(' a datagram without a TCP segment inside.', ' um datagrama sem o segmento TCP dentro.'),
+    );
+    checkSenderMessage(seg.sender, piece, who + t(' a segment with', ' um segmento com'));
+    checkReceiverMessage(seg.receiver, piece, who + t(' a segment with', ' um segmento com'));
   }
 
   function describeCrash(e: any) {
@@ -501,9 +542,9 @@ var __net = (() => {
       this.sim.log.push({ t: this.sim.now, kind: 'arrive', node: this.name, iface: 0, frame: id, ignored });
       this.nic.recvFrame(frame);
       const queue = this.nic.datagramsReceived();
-      contract(Array.isArray(queue), 'NetworkInterface', 'datagramsReceived() precisa devolver a fila (um array) de datagramas recebidos.');
+      contract(Array.isArray(queue), 'NetworkInterface', t('datagramsReceived() must return the queue (an array) of received datagrams.', 'datagramsReceived() precisa devolver a fila (um array) de datagramas recebidos.'));
       for (const dgram of queue.splice(0)) {
-        contract(!!dgram && typeof dgram === 'object' && !!dgram.payload?.sender, 'NetworkInterface', 'datagramsReceived() trouxe algo que não é um datagrama com um segmento TCP.');
+        contract(!!dgram && typeof dgram === 'object' && !!dgram.payload?.sender, 'NetworkInterface', t('datagramsReceived() contained something that is not a datagram with a TCP segment.', 'datagramsReceived() trouxe algo que não é um datagrama com um segmento TCP.'));
         if (dgram.dst !== this.ip) continue;
         const seg = dgram.payload;
         const key = dgram.src + ':' + seg.srcPort + '>' + seg.dstPort;
@@ -561,8 +602,8 @@ var __net = (() => {
         if (!sameSubnet(dgram.dst, r.prefix, r.length)) continue;
         if (!best || r.length > best.length) best = r;
       }
-      if (!best) return { route: null, iface: null, drop: 'sem rota' };
-      if (dgram.ttl <= 1) return { route: best.prefix + '/' + best.length, iface: null, drop: 'TTL esgotado' };
+      if (!best) return { route: null, iface: null, drop: t('no route', 'sem rota') };
+      if (dgram.ttl <= 1) return { route: best.prefix + '/' + best.length, iface: null, drop: t('TTL expired', 'TTL esgotado') };
       return { route: best.prefix + '/' + best.length, iface: best.iface, nextHop: best.nextHop ?? dgram.dst, drop: null };
     }
 
@@ -633,7 +674,13 @@ var __net = (() => {
       this.sender.tick(ms, this.transmit);
       if (this.sender.consecutiveRetransmissions() > MAX_RETX) {
         this.aborted = true;
-        this.sim.log.push({ t: this.sim.now, kind: 'app', node: this.host.name, text: 'desistiu depois de ' + this.sender.consecutiveRetransmissions() + ' retransmissões seguidas' });
+        const n = this.sender.consecutiveRetransmissions();
+        this.sim.log.push({
+          t: this.sim.now,
+          kind: 'app',
+          node: this.host.name,
+          text: t('gave up after ' + n + ' consecutive retransmissions', 'desistiu depois de ' + n + ' retransmissões seguidas'),
+        });
       }
     }
 
@@ -642,7 +689,7 @@ var __net = (() => {
     }
 
     state(): string {
-      if (this.aborted) return 'ABORTADA';
+      if (this.aborted) return t('ABORTED', 'ABORTADA');
       if (this.done()) return 'CLOSED';
       if (!this.sentSYN) return this.isServer ? 'LISTEN' : 'CLOSED';
       const gotSYN = this.receiver.send().ackno !== null;
@@ -702,7 +749,8 @@ var __net = (() => {
     constructor(readonly sim: Simulation, readonly flow: Flow, readonly index: number) {
       this.client = sim.hosts[flow.client];
       this.server = sim.hosts[flow.server] ?? null;
-      this.data = TEXT.repeat(Math.ceil(flow.bytes / TEXT.length)).slice(0, flow.bytes);
+      const sample = t(TEXT_EN, TEXT_PT);
+      this.data = sample.repeat(Math.ceil(flow.bytes / sample.length)).slice(0, flow.bytes);
       this.server?.listeners.set(flow.port, [...(this.server.listeners.get(flow.port) ?? []), this]);
     }
 
@@ -722,7 +770,7 @@ var __net = (() => {
       const server = this.server!;
       const isn = (ISN[server.name] + this.index * 1_000_003) % TWO_32;
       this.serverConn = new Conn(this.sim, server, this.flow.port, remoteIp, remotePort, isn, true, this.flow.capacity ?? CAPACITY);
-      this.app(server.name, 'aceitou a conexão de ' + remoteIp + ':' + remotePort);
+      this.app(server.name, t('accepted connection from ', 'aceitou a conexão de ') + remoteIp + ':' + remotePort);
       return this.serverConn;
     }
 
@@ -733,7 +781,7 @@ var __net = (() => {
         const isn = (ISN[this.client.name] + this.index * 1_000_003) % TWO_32;
         this.conn = new Conn(this.sim, this.client, port, this.dstIp, this.flow.port, isn, false, CAPACITY);
         this.client.conns.set(this.dstIp + ':' + this.flow.port + '>' + port, this.conn);
-        this.app(this.client.name, 'abre conexão com ' + this.dstIp + ':' + this.flow.port);
+        this.app(this.client.name, t('opens connection to ', 'abre conexão com ') + this.dstIp + ':' + this.flow.port);
       }
       if (this.conn) this.clientStep();
       if (this.serverConn) this.serverStep(now);
@@ -747,7 +795,7 @@ var __net = (() => {
         this.written += c.outbound.bytesPushed() - before;
         if (this.written === this.data.length) {
           c.outbound.close();
-          this.app(this.client.name, 'escreveu ' + bytes(this.written) + ' e fechou o envio');
+          this.app(this.client.name, t('wrote ', 'escreveu ') + bytes(this.written) + t(' and closed sending', ' e fechou o envio'));
         }
       }
       c.push();
@@ -762,17 +810,18 @@ var __net = (() => {
         s.inbound.pop(chunk.length);
         this.received += chunk;
         this.lastRead = now;
-        if (this.flow.readChunk) this.app(this.server!.name, 'leu ' + bytes(chunk.length));
+        if (this.flow.readChunk) this.app(this.server!.name, t('read ', 'leu ') + bytes(chunk.length));
       }
       if (!this.serverClosed && s.inbound.isFinished()) {
         this.serverClosed = true;
         s.outbound.close();
-        this.app(this.server!.name, 'recebeu ' + bytes(this.received.length) + ' ' + (this.received === this.data ? 'íntegros' : 'diferentes do enviado') + ' e fechou');
+        const status = this.received === this.data ? t('intact', 'íntegros') : t('corrupted', 'diferentes do enviado');
+        this.app(this.server!.name, t('received ', 'recebeu ') + bytes(this.received.length) + ' ' + status + t(' and closed', ' e fechou'));
       }
       s.push();
       if (!this.reported && this.settled() && !this.flow.expectFailure) {
         this.reported = true;
-        this.app(this.client.name, 'conexão encerrada');
+        this.app(this.client.name, t('connection closed', 'conexão encerrada'));
       }
     }
 
@@ -805,5 +854,12 @@ var __net = (() => {
     }
   }
 
-  return { run, console, scenarios: () => Object.keys(SCENARIOS).map(id => ({ id, title: SCENARIOS[id].title })) };
+  return {
+    run,
+    console,
+    scenarios: () => {
+      const all = makeScenarios();
+      return Object.keys(all).map(id => ({ id, title: all[id].title }));
+    },
+  };
 })();

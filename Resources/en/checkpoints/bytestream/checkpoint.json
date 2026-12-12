@@ -1,0 +1,22 @@
+{
+  "number": 0,
+  "title": "ByteStream",
+  "concept": "a bounded byte queue",
+  "pieces": ["ByteStream"],
+  "summary": "Everything TCP delivers to an application passes through a byte queue: one side writes into it, the other reads out of it, in the same order. Write `ByteStream`, the queue the rest of the stack uses in both directions of every connection.\n\nThe queue has a **capacity**: the maximum number of bytes buffered at once. `push` accepts only what fits and discards the rest, without error. `peek` shows what is currently buffered without removing anything, and `pop(n)` removes up to `n` bytes from the front, never more than are present.\n\nThe writer signals it is done with `close`. After that, `push` accepts nothing more. The stream is only finished (`isFinished`) when it has been closed **and** drained. The counters `bytesPushed` and `bytesPopped` accumulate totals since the beginning, not just what is currently buffered.\n\nHere bytes are characters of a string: one character counts as one byte.",
+  "hints": [
+    "A string can hold the buffered content: `push` appends to the end using `slice`, and `pop` trims from the front.",
+    "`availableCapacity()` is the capacity minus what is currently buffered, not minus everything that has ever passed through.",
+    "`isFinished()` requires both conditions: `isClosed()` and zero bytes buffered."
+  ],
+  "reading": {
+    "title": "A pipe with a limit",
+    "text": "Every TCP connection has two `ByteStream`s, one in each direction. On the sending side, the application writes into it and `TCPSender` reads out of it to build segments. On the receiving side, `Reassembler` writes into it and the application reads. The rest of the stack exists to copy bytes from one queue to the other across the network, without losing or reordering them.\n\nThe **capacity** keeps memory bounded, and it shows up on the wire: the window the receiver advertises in every segment is the free space in its inbound queue. In the Full window scenario, web's queue holds 2,000 bytes and the application reads 500 every 250 ms. When the queue fills up, the advertised window drops to zero and ana switches to sending 1-byte probes.\n\n`close` is how the end of a stream crosses the network: ana's application closes its writer, the sender emits a FIN, and web's receiver closes its queue once the last byte arrives. web's application only sees `isFinished` after reading whatever remains.",
+    "rules": [
+      "`push` accepts what fits and silently discards the rest.",
+      "After `close`, nothing else is accepted.",
+      "`bytesPushed` and `bytesPopped` only grow; free space depends only on what is buffered right now.",
+      "`isFinished` requires both: closed and empty."
+    ]
+  }
+}

@@ -86,20 +86,20 @@ public enum SuiteOutcome: Hashable, Sendable {
 }
 
 extension NetworkRunner {
-    /// Roda os testes de um checkpoint com a peça do aluno; as outras peças são as de referência.
-    public func test(_ checkpoint: Checkpoint, code: String) async -> SuiteOutcome {
+    /// Runs a checkpoint's tests with the student's piece; all other pieces use the reference stack.
+    public func test(_ checkpoint: Checkpoint, code: String, language: AppLanguage = .en) async -> SuiteOutcome {
         await withCheckedContinuation { continuation in
             queue.async {
-                continuation.resume(returning: self.executeTests(checkpoint, code: code))
+                continuation.resume(returning: self.executeTests(checkpoint, code: code, language: language))
             }
         }
     }
 
-    /// Os nomes dos testes, para a lista aparecer antes da primeira rodada.
-    public func testNames(_ checkpoint: Checkpoint) async -> [String] {
+    /// Test names, so the list renders before the first run.
+    public func testNames(_ checkpoint: Checkpoint, language: AppLanguage = .en) async -> [String] {
         await withCheckedContinuation { continuation in
             queue.async {
-                let names = (try? self.testContext(checkpoint, user: nil).context)
+                let names = (try? self.testContext(checkpoint, user: nil, language: language).context)
                     .flatMap { $0.evaluateScript("__tests.names()")?.toString() }
                     .flatMap { try? JSONDecoder().decode([String].self, from: Data($0.utf8)) }
                 continuation.resume(returning: names ?? [])
@@ -111,22 +111,30 @@ extension NetworkRunner {
         let outcome: SuiteOutcome
     }
 
-    /// Um contexto com a referência, o harness, os testes e, se houver, o arquivo do aluno.
-    private func testContext(_ checkpoint: Checkpoint, user: String?) throws -> (context: JSContext, watchdog: Watchdog) {
+    /// A context with the reference stack, test harness, tests, and optionally the student's file.
+    private func testContext(_ checkpoint: Checkpoint, user: String?, language: AppLanguage) throws -> (context: JSContext, watchdog: Watchdog) {
         let engine = engineSources()
         let tests: String
-        switch strip(SourceFile(name: "tests-\(checkpoint.id)", code: checkpoint.tests)) {
+        switch strip(SourceFile(name: "tests-\(checkpoint.id)", code: checkpoint.tests), language: language) {
         case .success(let js): tests = js
-        case .failure(let error): throw LoadFailure(outcome: .failed("os testes de \(checkpoint.id) não compilam: \(error.message)"))
+        case .failure(let error):
+            throw LoadFailure(outcome: .failed(language.t(
+                "tests for \(checkpoint.id) failed to compile: \(error.message)",
+                "os testes de \(checkpoint.id) não compilam: \(error.message)"
+            )))
         }
 
         let context = JSContext(virtualMachine: JSVirtualMachine())!
         let watchdog = Watchdog(context: context)
         context.evaluateScript(engine.stack, withSourceURL: URL(string: "stack.ts"))
         context.evaluateScript(engine.harness, withSourceURL: URL(string: "harness.ts"))
+        context.objectForKeyedSubscript("__tests")?.objectForKeyedSubscript("setLang")?.call(withArguments: [language.rawValue])
         context.evaluateScript("(function(){" + tests + "\n})();", withSourceURL: URL(string: "tests.ts"))
         if let e = context.exception {
-            throw LoadFailure(outcome: .failed("os testes de \(checkpoint.id) não carregaram: \(e)"))
+            throw LoadFailure(outcome: .failed(language.t(
+                "tests for \(checkpoint.id) failed to load: \(e)",
+                "os testes de \(checkpoint.id) não carregaram: \(e)"
+            )))
         }
         context.evaluateScript("var __user = [];")
 
@@ -137,7 +145,10 @@ extension NetworkRunner {
             if watchdog.fired {
                 throw LoadFailure(outcome: .compileFailed(CompileError(
                     file: checkpoint.id,
-                    message: "O arquivo não terminou de carregar: há um laço sem fim fora das funções.",
+                    message: language.t(
+                        "The file did not finish loading: there is an infinite loop outside functions.",
+                        "O arquivo não terminou de carregar: há um laço sem fim fora das funções."
+                    ),
                     line: nil
                 )))
             }
@@ -148,16 +159,16 @@ extension NetworkRunner {
         return (context, watchdog)
     }
 
-    private func executeTests(_ checkpoint: Checkpoint, code: String) -> SuiteOutcome {
+    private func executeTests(_ checkpoint: Checkpoint, code: String, language: AppLanguage) -> SuiteOutcome {
         let user: String
-        switch strip(SourceFile(name: checkpoint.id, code: code)) {
+        switch strip(SourceFile(name: checkpoint.id, code: code), language: language) {
         case .success(let js): user = js
         case .failure(let error): return .compileFailed(error)
         }
 
         var loaded: (context: JSContext, watchdog: Watchdog)
         do {
-            loaded = try testContext(checkpoint, user: user)
+            loaded = try testContext(checkpoint, user: user, language: language)
         } catch let failure as LoadFailure {
             return failure.outcome
         } catch {
@@ -173,21 +184,27 @@ extension NetworkRunner {
             let (context, watchdog) = loaded
             let run = context.objectForKeyedSubscript("__tests").objectForKeyedSubscript("run")!
             watchdog.arm(seconds: Self.testTimeLimit)
-            let value = run.call(withArguments: [index, context.objectForKeyedSubscript("__user") as Any, own])
+            let value = run.call(withArguments: [index, context.objectForKeyedSubscript("__user") as Any, own, language.rawValue])
             watchdog.disarm()
 
             if watchdog.fired {
                 results.append(TestResult(index: index, name: names[index], outcome: .timedOut, steps: [], logs: []))
-                // O contexto interrompido pode ter ficado pela metade; o próximo teste começa limpo.
-                guard let fresh = try? testContext(checkpoint, user: user) else { break }
+                // The interrupted context may be left half-updated; start the next test fresh.
+                guard let fresh = try? testContext(checkpoint, user: user, language: language) else { break }
                 loaded = fresh
                 continue
             }
             if let e = context.exception {
-                return .failed("o harness falhou no teste \(names[index]): \(e)")
+                return .failed(language.t(
+                    "the test harness failed on \(names[index]): \(e)",
+                    "o harness falhou no teste \(names[index]): \(e)"
+                ))
             }
             guard let text = value?.toString(), let run = try? JSONDecoder().decode(Run.self, from: Data(text.utf8)) else {
-                return .failed("o harness não devolveu o teste \(names[index])")
+                return .failed(language.t(
+                    "the test harness did not return a result for \(names[index])",
+                    "o harness não devolveu o teste \(names[index])"
+                ))
             }
             results.append(TestResult(index: index, name: run.name, outcome: run.passed ? .passed : .failed, steps: run.steps, logs: run.logs))
         }

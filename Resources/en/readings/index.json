@@ -1,0 +1,27 @@
+[
+  {
+    "id": "camadas",
+    "title": "Layers and envelopes",
+    "summary": "What the application writes becomes a segment, a datagram, and a frame, and each piece of the stack owns one envelope."
+  },
+  {
+    "id": "enderecos",
+    "title": "MAC, IP, and port",
+    "summary": "Three addresses for three questions, ARP bridging IP to MAC, and the router choosing the outgoing link."
+  },
+  {
+    "id": "conexao",
+    "title": "A full connection",
+    "summary": "SYN, data, cumulative acks, and FIN — and why sequence numbers on the wire wrap at 2³²."
+  },
+  {
+    "id": "perda",
+    "title": "Loss, window, and time",
+    "summary": "How much to send without waiting, how long to wait before retrying, and what to do when the other side fills up."
+  },
+  {
+    "id": "real",
+    "title": "What a real TCP adds",
+    "summary": "Congestion control, checksums, MSS and Nagle, measured RTO, TIME_WAIT, and header options: what the pocket network leaves out."
+  }
+]

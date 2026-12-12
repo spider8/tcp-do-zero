@@ -1,13 +1,13 @@
 import Foundation
 
-/// A família de um quadro, que decide a cor dele na tela.
+/// Frame family, which decides its color on screen.
 public enum FrameTag: String, Hashable, Sendable {
     case arp, syn, ack, data, fin, rst
 }
 
-/// Texto de um evento em português, para a lista, a narração e o inspector.
+/// Localized text for an event, used in the event list, narration, and inspector.
 public struct EventText: Hashable, Sendable {
-    /// Quem para quem: "ana → r1", "ana → todos da LAN", "em bia".
+    /// From whom to whom: "ana → r1", "ana → everyone on LAN", "at bia".
     public let route: String
     public let title: String
     public let detail: String
@@ -49,125 +49,204 @@ extension Frame {
         return tcp.retransmit ? base + " ↻" : base
     }
 
-    /// Como o quadro aparece numa frase: "pedido ARP chega a bia", e não "ARP ? chega a bia".
-    public var phraseName: String {
-        if let arp { return arp.isRequest ? "pedido ARP" : "resposta ARP" }
+    /// How the frame appears in a sentence: "ARP request arrives at bia", rather than "ARP ? arrives at bia".
+    public func phraseName(language: AppLanguage = .en) -> String {
+        if let arp {
+            return arp.isRequest
+                ? language.t("ARP request", "pedido ARP")
+                : language.t("ARP reply", "resposta ARP")
+        }
         return label
     }
 
-    /// O tipo do quadro em uma palavra, para a lista de eventos: "ARP", "SYN+ACK", "dados".
-    /// Um segmento de dados também leva a flag ACK, mas o que importa nele são os dados.
-    public var kindName: String {
+    public var phraseName: String { phraseName(language: .en) }
+
+    /// Short frame type for the event list: "ARP", "SYN+ACK", "data" / "dados".
+    /// A data segment also carries the ACK flag, but what matters in it is the data.
+    public func kindName(language: AppLanguage = .en) -> String {
         if arp != nil { return "ARP" }
         guard let tcp else { return type }
         switch tcp.kind {
         case .syn: return "SYN"
         case .synack: return "SYN+ACK"
-        case .data: return tcp.flags.contains("FIN") ? "dados+FIN" : "dados"
+        case .data:
+            return tcp.flags.contains("FIN")
+                ? language.t("data+FIN", "dados+FIN")
+                : language.t("data", "dados")
         case .ack: return "ACK"
         case .fin: return "FIN"
         case .rst: return "RST"
         }
     }
+
+    public var kindName: String { kindName(language: .en) }
 }
 
 extension Simulation {
-    public func text(for event: NetEvent) -> EventText {
+    public func text(for event: NetEvent, language: AppLanguage = .en) -> EventText {
         let node = event.node ?? ""
         let frame = event.frame.map { frames[$0] }
         switch event.kind {
         case .app:
             return EventText(route: node, title: "\(node) \(event.text ?? "")", detail: "")
         case .crash:
-            let place = crash?.at.map { " (\($0.file).ts, linha \($0.line))" } ?? ""
-            return EventText(route: node, title: "A simulação parou" + place, detail: crash?.message ?? "")
+            let place = crash?.at.map {
+                language.t(" (\($0.file).ts, line \($0.line))", " (\($0.file).ts, linha \($0.line))")
+            } ?? ""
+            return EventText(
+                route: node,
+                title: language.t("Simulation stopped", "A simulação parou") + place,
+                detail: crash?.message ?? ""
+            )
         case .send:
             guard let frame else { break }
-            return EventText(route: sendRoute(event, frame), title: sendTitle(node, frame), detail: sendDetail(event, frame))
+            return EventText(
+                route: sendRoute(event, frame, language: language),
+                title: sendTitle(node, frame, language: language),
+                detail: sendDetail(event, frame, language: language)
+            )
         case .arrive:
             guard let frame else { break }
-            return arriveText(event, frame)
+            return arriveText(event, frame, language: language)
         case .drop:
             guard let frame else { break }
-            let reason = event.reason == "perda no enlace"
-                ? "O cenário derruba este quadro. Quem mandou não recebe aviso nenhum."
-                : "Não há ninguém do outro lado do enlace \(event.link ?? "") para receber."
-            return EventText(route: "no enlace \(event.link ?? "")", title: "\(frame.phraseName) se perde", detail: reason)
+            let isLinkLoss = event.reason == "link loss" || event.reason == "perda no enlace"
+            let reason = isLinkLoss
+                ? language.t(
+                    "The scenario drops this frame. The sender receives no notice.",
+                    "O cenário derruba este quadro. Quem mandou não recebe aviso nenhum."
+                )
+                : language.t(
+                    "There is no one on the other side of link \(event.link ?? "") to receive it.",
+                    "Não há ninguém do outro lado do enlace \(event.link ?? "") para receber."
+                )
+            return EventText(
+                route: language.t("on link \(event.link ?? "")", "no enlace \(event.link ?? "")"),
+                title: language.t(
+                    "\(frame.phraseName(language: language)) is lost",
+                    "\(frame.phraseName(language: language)) se perde"
+                ),
+                detail: reason
+            )
         }
         return EventText(route: node, title: event.kind.rawValue, detail: "")
     }
 
-    /// Quem recebe um broadcast: "todos da LAN" no enlace compartilhado; num enlace ponto a
-    /// ponto, como o de r1 até web, o nome do enlace.
-    private func everyone(on link: String?) -> String {
-        guard let link else { return "todos do enlace" }
-        return topology.nodes(on: link).count > 2 ? "todos da \(link.uppercased())" : "todos do enlace \(link)"
+    /// Who receives a broadcast: "everyone on LAN" on a shared link; on a point-to-point link,
+    /// such as r1 to web, the link name.
+    private func everyone(on link: String?, language: AppLanguage) -> String {
+        guard let link else { return language.t("everyone on the link", "todos do enlace") }
+        return topology.nodes(on: link).count > 2
+            ? language.t("everyone on \(link.uppercased())", "todos da \(link.uppercased())")
+            : language.t("everyone on link \(link)", "todos do enlace \(link)")
     }
 
-    private func sendRoute(_ event: NetEvent, _ frame: Frame) -> String {
+    private func sendRoute(_ event: NetEvent, _ frame: Frame, language: AppLanguage) -> String {
         let from = event.node ?? ""
-        if frame.isBroadcast { return "\(from) → \(everyone(on: event.link))" }
+        if frame.isBroadcast { return "\(from) → \(everyone(on: event.link, language: language))" }
         return "\(from) → \(topology.owner(ofMAC: frame.dst)?.name ?? event.link ?? "?")"
     }
 
-    private func sendTitle(_ node: String, _ frame: Frame) -> String {
+    private func sendTitle(_ node: String, _ frame: Frame, language: AppLanguage) -> String {
         if let arp = frame.arp {
             return arp.isRequest
-                ? "\(node) pergunta quem é \(arp.targetIp)"
-                : "\(node) responde: \(arp.senderIp) está em \(arp.senderMac)"
+                ? language.t("\(node) asks who has \(arp.targetIp)", "\(node) pergunta quem é \(arp.targetIp)")
+                : language.t(
+                    "\(node) replies: \(arp.senderIp) is at \(arp.senderMac)",
+                    "\(node) responde: \(arp.senderIp) está em \(arp.senderMac)"
+                )
         }
-        guard let tcp = frame.tcp, let ip = frame.ip else { return "\(node) envia \(frame.label)" }
-        if topology.node(node)?.kind == "router" { return "\(node) encaminha \(frame.label) para \(ip.dst)" }
-        return tcp.retransmit ? "\(node) reenvia \(frame.label)" : "\(node) envia \(frame.label)"
+        guard let tcp = frame.tcp, let ip = frame.ip else {
+            return language.t("\(node) sends \(frame.label)", "\(node) envia \(frame.label)")
+        }
+        if topology.node(node)?.kind == "router" {
+            return language.t(
+                "\(node) forwards \(frame.label) to \(ip.dst)",
+                "\(node) encaminha \(frame.label) para \(ip.dst)"
+            )
+        }
+        return tcp.retransmit
+            ? language.t("\(node) retransmits \(frame.label)", "\(node) reenvia \(frame.label)")
+            : language.t("\(node) sends \(frame.label)", "\(node) envia \(frame.label)")
     }
 
-    private func sendDetail(_ event: NetEvent, _ frame: Frame) -> String {
+    private func sendDetail(_ event: NetEvent, _ frame: Frame, language: AppLanguage) -> String {
         let node = event.node ?? ""
         if let arp = frame.arp {
+            let target = everyone(on: event.link, language: language)
             return arp.isRequest
-                ? "Pedido ARP para \(everyone(on: event.link)). O datagrama espera na fila da interface até a resposta chegar."
-                : "A resposta vai direto para \(arp.targetIp). Quem perguntou guarda o par IP e MAC por 30 s."
+                ? language.t(
+                    "ARP request to \(target). The datagram waits in the interface queue until the reply arrives.",
+                    "Pedido ARP para \(target). O datagrama espera na fila da interface até a resposta chegar."
+                )
+                : language.t(
+                    "The reply goes straight to \(arp.targetIp). The requester caches the IP-to-MAC mapping for 30 s.",
+                    "A resposta vai direto para \(arp.targetIp). Quem perguntou guarda o par IP e MAC por 30 s."
+                )
         }
         guard let tcp = frame.tcp, let ip = frame.ip else { return "" }
         if topology.node(node)?.kind == "router" {
             let iface = event.iface.flatMap { topology.iface($0, of: node)?.name } ?? "?"
-            return "Sai pela \(iface) com TTL \(ip.ttl)."
+            return language.t("Exits via \(iface) with TTL \(ip.ttl).", "Sai pela \(iface) com TTL \(ip.ttl).")
         }
         let seq = "seq \(tcp.relSeq.map(String.init) ?? "?")"
         let ack = tcp.relAck.map { "ack \($0)" }
-        let window = "janela \(Self.integer(tcp.window))"
-        // Num segmento de dados o ack vai de carona: vem por último.
+        let window = language.t(
+            "window \(Self.integer(tcp.window, language: language))",
+            "janela \(Self.integer(tcp.window, language: language))"
+        )
+        // On a data segment, ack piggybacks last.
+        let dataLabel = language.t(
+            "data \(Self.integer(tcp.len, language: language)) bytes",
+            "dados \(Self.integer(tcp.len, language: language)) bytes"
+        )
         let parts = tcp.kind == .data
-            ? ["dados \(Self.integer(tcp.len)) bytes", seq, window, ack]
+            ? [dataLabel, seq, window, ack]
             : [seq, ack, window]
         let summary = parts.compactMap(\.self).joined(separator: " · ")
         return tcp.retransmit
-            ? "O temporizador venceu antes de chegar um ack que cobrisse este segmento. " + summary
+            ? language.t(
+                "The timer expired before an ack covering this segment arrived. ",
+                "O temporizador venceu antes de chegar um ack que cobrisse este segmento. "
+            ) + summary
             : summary
     }
 
-    private func arriveText(_ event: NetEvent, _ frame: Frame) -> EventText {
+    private func arriveText(_ event: NetEvent, _ frame: Frame, language: AppLanguage) -> EventText {
         let node = event.node ?? ""
-        let route = "em \(node)"
+        let route = language.t("at \(node)", "em \(node)")
+        let name = frame.phraseName(language: language)
         if event.ignored == true {
-            return EventText(route: route, title: "\(node) ignora \(frame.phraseName)",
-                             detail: "O quadro é para \(frame.dst), não para a interface de \(node).")
+            return EventText(
+                route: route,
+                title: language.t("\(node) ignores \(name)", "\(node) ignora \(name)"),
+                detail: language.t(
+                    "This frame is addressed to \(frame.dst), not \(node)'s interface.",
+                    "O quadro é para \(frame.dst), não para a interface de \(node)."
+                )
+            )
         }
+        let arrivedTitle = language.t("\(name) arrives at \(node)", "\(name) chega a \(node)")
         guard let expected = event.expectedRoute else {
-            return EventText(route: route, title: "\(frame.phraseName) chega a \(node)", detail: "")
+            return EventText(route: route, title: arrivedTitle, detail: "")
         }
         let detail: String
         if let drop = expected.drop {
-            detail = "Pela tabela, o certo é descartar: \(drop)."
+            detail = language.t(
+                "By the routing table, the right action is to drop: \(drop).",
+                "Pela tabela, o certo é descartar: \(drop)."
+            )
         } else {
             let iface = expected.iface.flatMap { topology.iface($0, of: node)?.name } ?? "?"
-            detail = "A rota mais específica é \(expected.route ?? "?"): sai pela \(iface), próximo salto \(expected.nextHop ?? "?")."
+            detail = language.t(
+                "Longest matching route is \(expected.route ?? "?"): exits via \(iface), next hop \(expected.nextHop ?? "?").",
+                "A rota mais específica é \(expected.route ?? "?"): sai pela \(iface), próximo salto \(expected.nextHop ?? "?")."
+            )
         }
-        return EventText(route: route, title: "\(frame.phraseName) chega a \(node)", detail: detail)
+        return EventText(route: route, title: arrivedTitle, detail: detail)
     }
 
-    /// Número em pt-BR: 64.000.
-    private static func integer(_ n: Int) -> String {
-        n.formatted(.number.locale(Locale(identifier: "pt_BR")))
+    private static func integer(_ n: Int, language: AppLanguage) -> String {
+        n.formatted(.number.locale(language.locale))
     }
 }

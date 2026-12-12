@@ -1,0 +1,23 @@
+{
+  "number": 5,
+  "title": "NetworkInterface",
+  "concept": "ARP, from IP address to MAC address",
+  "pieces": ["NetworkInterface"],
+  "summary": "IP knows which IP address should receive each datagram, but Ethernet only delivers to MAC addresses. Write `NetworkInterface`, which bridges the two with ARP and wraps each datagram in an Ethernet frame handed to the constructor's `transmit` function.\n\n`sendDatagram(dgram, nextHop)`: if the MAC for `nextHop` is known, immediately send an `ipv4` frame from your MAC to its MAC carrying the datagram intact. Otherwise, queue the datagram and send an `arp` request frame to `BROADCAST`: `op: 'request'`, your MAC and IP as sender, `targetIp` set to `nextHop`, and `targetMac` zeroed (`'00:00:00:00:00:00'`). While that request is pending, further datagrams for the same `nextHop` are simply queued without sending another request.\n\n`recvFrame(frame)` ignores frames whose destination is neither your MAC nor `BROADCAST`. An `ipv4` frame goes into the queue returned by `datagramsReceived()`: the array itself, which callers drain. From every `arp` frame — request or reply — the interface learns the `senderIp` and `senderMac` pair and transmits, in arrival order, all datagrams waiting for that IP. If it is a request for **your** IP, reply directly to the sender's MAC with `op: 'reply'`. (Here the stack follows CS 144 and diverges slightly from RFC 826: RFC 826 only inserts a new cache entry when `targetIp` is yours, while updating existing entries otherwise. The RFC also leaves retry timing open; the 5 s rule below comes from CS 144.)\n\n`tick(ms)` advances time. A cache entry lasts `ARP_ENTRY_TTL` (30 s) from when it was learned; learning it again resets its age. An unanswered request lasts `ARP_REQUEST_TTL` (5 s): once that time elapses, the interface **gives up** on it and discards the queued datagrams, and the next `sendDatagram` for that IP will ask again.",
+  "hints": [
+    "Three maps are all you need: the cache (IP to MAC and age), pending requests (IP to age), and waiting queues (IP to datagrams).",
+    "In `recvFrame`, learn from the ARP message before deciding whether to reply: a request looking for another IP still teaches you the sender's MAC.",
+    "Ages grow in `tick` and expire with `>=`: once 30,000 ms have elapsed the entry is gone, while at 29,999 it is still valid. The same applies to the 5,000 ms request timeout."
+  ],
+  "reading": {
+    "title": "Who has this IP?",
+    "text": "IP chooses the next hop, but Ethernet carries the datagram, and Ethernet only speaks MAC addresses. `NetworkInterface` handles the translation: it broadcasts an ARP request asking who owns that IP, caches the answer, and holds datagrams in a queue while waiting.\n\nAt the start of every scenario, nobody knows anyone else's MAC. ana's very first frame is an ARP request for 10.0.0.1; r1 replies 1 ms later, and only then does SYN go out. r1 does the same on the wan for 192.168.7.10, waiting 40 ms for the reply. Because the LAN is a hub, every request reaches every host on it: in Routing, bia's request for 10.0.0.1 teaches ana bia's MAC. ana does not learn r1's MAC from that exchange, since r1's reply goes directly to bia.\n\nRequests time out. In Routing, r1 asks for 172.16.0.2 on eth2 and nobody answers. Retransmissions of ana's SYN to 8.8.8.8 pile into the same queue without triggering a new ARP request, and the whole queue is dropped once the request reaches 5 s.",
+    "rules": [
+      "Known MAC: send the frame immediately. Unknown: queue the datagram and send one ARP request.",
+      "At most one pending request per IP; subsequent datagrams simply wait in the queue.",
+      "Every incoming ARP teaches you the sender's IP–MAC pair, request or reply.",
+      "Reply only to requests asking for your own IP.",
+      "Cache entries expire after 30 s; unanswered requests expire after 5 s and drop their queue."
+    ]
+  }
+}

@@ -3,11 +3,16 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>pt-BR</string>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>pt-BR</string>
+	</array>
 	<key>CFBundleDisplayName</key>
-	<string>TCP do zero</string>
+	<string>Build Your TCP</string>
 	<key>CFBundleExecutable</key>
-	<string>TCPDoZero</string>
+	<string>BuildYourTCP</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIconName</key>
@@ -15,7 +20,7 @@
 	<key>CFBundleIdentifier</key>
 	<string>local.learn.tcp-do-zero</string>
 	<key>CFBundleName</key>
-	<string>TCP do zero</string>
+	<string>Build Your TCP</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

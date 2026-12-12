@@ -1,0 +1,23 @@
+{
+  "number": 1,
+  "title": "Reassembler",
+  "concept": "out-of-order substrings become a stream",
+  "pieces": ["Reassembler"],
+  "view": "tape",
+  "summary": "The network delivers a stream in pieces, and any piece may arrive out of order, duplicated, or overlapping another. `Reassembler` receives those pieces and writes bytes into the output `ByteStream` in the right order, as soon as possible.\n\nIn `insert(firstIndex, data, isLastSubstring)`, the character `data[k]` is the byte at stream index `firstIndex + k`, starting from zero. When the next unwritten byte arrives, it is pushed to the output **together with everything buffered immediately after it**. A byte arriving early is stored; a byte already written is ignored; each index is stored only once, no matter how many times it arrives. `bytesPending()` counts stored bytes not yet written to the output.\n\nMemory is bounded by the output stream. Only indices from `bytesPushed()` (the first unwritten byte) up to, but excluding, `bytesPushed() + availableCapacity()` fit. Anything past that limit is silently discarded: the sender will retransmit it later. When the application reads from the output, `availableCapacity()` grows and the acceptable window slides forward: indices that previously did not fit now fit.\n\n`isLastSubstring` signals that the stream ends right after this piece. The output is only closed with `close` once **every** byte up to that end has been written, not one sooner. The last piece can arrive before earlier ones, and it can be empty.",
+  "hints": [
+    "Store early bytes keyed by their stream index, one character per index. Duplicates and overlaps resolve themselves automatically.",
+    "Before storing, clip the substring to the window from `bytesPushed()` up to (excluding) `bytesPushed() + availableCapacity()`: anything earlier was already written, anything later does not fit.",
+    "Record where the stream ends (`firstIndex + data.length`) when the last substring arrives, and at the end of every `insert` check whether `bytesPushed()` has reached it."
+  ],
+  "reading": {
+    "title": "Putting the pieces back together",
+    "text": "IP promises nothing: a datagram can be dropped, duplicated, or overtake an earlier one. TCP handles that chaos because, on the receiving side, `Reassembler` puts every byte at its proper index and only releases a contiguous prefix from the beginning into the output stream.\n\nIn the Mid-stream loss scenario, ana sends three 1,000-byte segments and the middle one disappears on the wan. Bytes at indices 2,000 through 2,999 arrive at web before 1,000 through 1,999: `Reassembler` buffers the later ones and writes nothing yet. When the retransmission fills the gap about 1 s later, all 2,000 bytes flow into the queue at once and the stream closes, because FIN arrived with the final piece.\n\n`Reassembler`'s memory is bounded by the output queue's free space. Buffering bytes beyond that would promise room that does not exist. Dropping them is safe: the sender still holds a copy and will send them again.",
+    "rules": [
+      "A byte is only written to the stream once every earlier byte has been written.",
+      "Each index is stored at most once, no matter how many times it arrives.",
+      "Bytes already written or past the available capacity are discarded without error.",
+      "The output closes only after the final byte before the end has been written."
+    ]
+  }
+}

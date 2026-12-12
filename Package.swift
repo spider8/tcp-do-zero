@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "TCPDoZero",
+    name: "BuildYourTCP",
     platforms: [.macOS(.v26)],
     targets: [
         .target(name: "TCPCore"),
-        .executableTarget(name: "TCPDoZero", dependencies: ["TCPCore"]),
+        .executableTarget(name: "BuildYourTCP", dependencies: ["TCPCore"]),
         .testTarget(name: "TCPCoreTests", dependencies: ["TCPCore"]),
     ]
 )

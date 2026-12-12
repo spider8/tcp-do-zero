@@ -16,9 +16,12 @@ const read = (...p) => readFileSync(join(root, ...p), 'utf8');
 
 const args = process.argv.slice(2);
 const verbose = args.includes('-v');
-const [id, custom] = args.filter(a => a !== '-v');
+const langIdx = args.indexOf('--lang');
+const lang = langIdx >= 0 && args[langIdx + 1] ? args[langIdx + 1] : 'en';
+const positional = args.filter((a, i) => a !== '-v' && i !== langIdx && (langIdx < 0 || i !== langIdx + 1));
+const [id, custom] = positional;
 if (!id) {
-  console.error('uso: node tools/check.mjs <checkpoint> [-v] [arquivo.ts]');
+  console.error('usage: node tools/check.mjs <checkpoint> [-v] [--lang en|pt] [file.ts]');
   process.exit(2);
 }
 
@@ -27,7 +30,7 @@ vm.runInContext('var self = this;', compiler);
 vm.runInContext(read('Resources/js/sucrase.js'), compiler);
 const strip = code => compiler.__tsStrip(code);
 
-const meta = JSON.parse(read('Resources/checkpoints', id, 'checkpoint.json'));
+const meta = JSON.parse(read('Resources', lang, 'checkpoints', id, 'checkpoint.json'));
 const stack = read('Resources/js/stack.ts');
 
 /* O mesmo recorte que o app mostra como solução. */
@@ -51,7 +54,7 @@ function suite(label, code) {
   const ctx = vm.createContext({});
   vm.runInContext(strip(stack), ctx, { filename: 'stack.ts' });
   vm.runInContext(strip(read('Resources/js/harness.ts')), ctx, { filename: 'harness.ts' });
-  vm.runInContext('(function(){' + strip(read('Resources/checkpoints', id, 'tests.ts')) + '\n})();', ctx, { filename: 'tests.ts' });
+  vm.runInContext('(function(){' + strip(read('Resources', lang, 'checkpoints', id, 'tests.ts')) + '\n})();', ctx, { filename: 'tests.ts' });
   vm.runInContext('var __user = [];', ctx);
   try {
     vm.runInContext(wrapUser(strip(code)), ctx, { filename: `user/${id}.ts`, timeout: 2000 });
@@ -86,7 +89,7 @@ if (custom) {
   suite('arquivo', readFileSync(custom, 'utf8'));
 } else {
   const ref = suite('solução', solution(meta.number));
-  const starter = suite('código inicial', read('Resources/checkpoints', id, 'starter.ts'));
+  const starter = suite('código inicial', read('Resources', lang, 'checkpoints', id, 'starter.ts'));
   const bad = ref.filter(r => !r.passed).length;
   if (bad) {
     console.log(`\nERRO: a solução falha em ${bad} teste(s).`);

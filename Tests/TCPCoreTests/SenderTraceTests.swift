@@ -4,9 +4,9 @@ import Testing
 
 private let runner = NetworkRunner(sources: try! StackSources.load(from: StackSources.resourceDirectory))
 
-private func trace(_ scenario: String, client: String = "ana") async throws -> (SenderTrace, Simulation) {
-    guard case .finished(let sim) = await runner.run(scenario: scenario) else {
-        Issue.record("\(scenario) não rodou")
+private func trace(_ scenario: String, client: String = "ana", language: AppLanguage = .en) async throws -> (SenderTrace, Simulation) {
+    guard case .finished(let sim) = await runner.run(scenario: scenario, language: language) else {
+        Issue.record("\(scenario) did not run")
         throw CancellationError()
     }
     return (try #require(SenderTrace(sim, client: client)), sim)
@@ -61,9 +61,12 @@ private func trace(_ scenario: String, client: String = "ana") async throws -> (
 }
 
 @Test func unreachableDestinationNeverArrives() async throws {
-    let (trace, sim) = try await trace("roteamento", client: "ana")
-    #expect(trace.receiver == "provedor")
-    #expect(trace.messages.allSatisfy { $0.outbound })
-    #expect(trace.messages.allSatisfy { $0.fate != .arrived })
-    #expect(SenderTrace.clients(in: sim) == ["bia", "ana"])
+    let (traceEN, simEN) = try await trace("roteamento", client: "ana", language: .en)
+    #expect(traceEN.receiver == "isp")
+    #expect(traceEN.messages.allSatisfy { $0.outbound })
+    #expect(traceEN.messages.allSatisfy { $0.fate != .arrived })
+    #expect(SenderTrace.clients(in: simEN) == ["bia", "ana"])
+
+    let (tracePT, _) = try await trace("roteamento", client: "ana", language: .pt)
+    #expect(tracePT.receiver == "provedor")
 }

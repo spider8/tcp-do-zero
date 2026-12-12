@@ -76,14 +76,26 @@ var __tests = (() => {
   const REF: TestPieces = { ByteStream, Reassembler, wrap, unwrap, TCPReceiver, TCPSender, NetworkInterface, Router };
   const tests: { name: string; body: TestBody }[] = [];
 
+  let lang: 'en' | 'pt' = 'en';
+  const t = (en: string, pt: string) => (lang === 'pt' ? pt : en);
+  function setLang(l: string): void {
+    lang = l === 'pt' ? 'pt' : 'en';
+  }
+
   let logs: string[] = [];
   const console = (() => {
-    const out = (prefix: string) => (...args: any[]) => {
+    const out = (prefix: () => string) => (...args: any[]) => {
       if (logs.length >= 200) return;
       const text = args.map(a => (typeof a === 'string' ? a : show(a))).join(' ');
-      logs.push(prefix + (text.length > 600 ? text.slice(0, 600) + '…' : text));
+      logs.push(prefix() + (text.length > 600 ? text.slice(0, 600) + '…' : text));
     };
-    return { log: out(''), info: out(''), debug: out(''), warn: out('aviso: '), error: out('erro: ') };
+    return {
+      log: out(() => ''),
+      info: out(() => ''),
+      debug: out(() => ''),
+      warn: out(() => t('warning: ', 'aviso: ')),
+      error: out(() => t('error: ', 'erro: ')),
+    };
   })();
 
   function test(name: string, body: TestBody): void {
@@ -111,7 +123,7 @@ var __tests = (() => {
     if (v === undefined) return 'undefined';
     if (typeof v === 'string') return JSON.stringify(v.length > 120 ? v.slice(0, 120) + '…' : v);
     if (typeof v === 'number' && !Number.isFinite(v)) return String(v);
-    if (typeof v === 'function') return 'uma função';
+    if (typeof v === 'function') return t('a function', 'uma função');
     if (Array.isArray(v)) return '[' + v.map(show).join(', ') + ']';
     if (v && typeof v === 'object') {
       const o = v as Record<string, unknown>;
@@ -140,7 +152,12 @@ var __tests = (() => {
   }
 
   function describe(e: any): string {
-    if (e instanceof RangeError && /call stack/i.test(String(e.message))) return 'RangeError: recursão sem fim (a pilha de chamadas estourou)';
+    if (e instanceof RangeError && /call stack/i.test(String(e.message))) {
+      return t(
+        'RangeError: infinite recursion (call stack overflow)',
+        'RangeError: recursão sem fim (a pilha de chamadas estourou)',
+      );
+    }
     return String(e?.name ?? 'Error') + ': ' + String(e?.message ?? e);
   }
 
@@ -157,22 +174,23 @@ var __tests = (() => {
 
   function missing(name: string) {
     return function () {
-      throw new ReferenceError('o seu arquivo não define ' + name);
+      throw new ReferenceError(t('your file does not define ', 'o seu arquivo não define ') + name);
     };
   }
 
-  function run(index: number, exports: Record<string, any>[], own: string[]): string {
+  function run(index: number, exports: Record<string, any>[], own: string[], language?: string): string {
+    if (language) setLang(language);
     const { name, body } = tests[index];
     logs = [];
-    const t = new TestContext(false);
+    const tCtx = new TestContext(false);
     let passed = true;
     try {
-      body(t, piecesFor(exports, own));
+      body(tCtx, piecesFor(exports, own));
     } catch (e) {
       passed = false;
       if (!(e instanceof TestStop)) {
-        const step = t.current ?? { kind: 'do' as const, label: 'erro fora de um passo', ok: false };
-        if (!t.current) t.steps.push(step);
+        const step = tCtx.current ?? { kind: 'do' as const, label: t('error outside a step', 'erro fora de um passo'), ok: false };
+        if (!tCtx.current) tCtx.steps.push(step);
         step.ok = false;
         step.error = describe(e);
         step.at = locate(e);
@@ -187,15 +205,15 @@ var __tests = (() => {
     }
     const refSnaps = shadow.steps.filter(s => s.snap !== undefined).map(s => s.snap);
     let k = 0;
-    for (const step of t.steps) {
+    for (const step of tCtx.steps) {
       if (step.snap !== undefined) step.ref = refSnaps[k++];
     }
 
-    const result: TestRun = { name, passed: passed && t.steps.every(s => s.ok), steps: t.steps, logs };
+    const result: TestRun = { name, passed: passed && tCtx.steps.every(s => s.ok), steps: tCtx.steps, logs };
     return JSON.stringify(result);
   }
 
-  return { test, run, same, show, plain, console, count: () => tests.length, names: () => JSON.stringify(tests.map(t => t.name)) };
+  return { test, run, setLang, same, show, plain, console, count: () => tests.length, names: () => JSON.stringify(tests.map(t => t.name)) };
 })();
 
 var test = __tests.test;
